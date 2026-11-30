@@ -434,6 +434,31 @@ window.PET_SPRITES.pigeon = {
    ".odo.",
    "..o..",
    "..o.."
+  ],
+  "featherS": [
+   ".o.",
+   "olo",
+   "owo",
+   "olo",
+   ".o.",
+   ".o."
+  ],
+  "featherK": [
+   "..o..",
+   ".oko.",
+   "olwlo",
+   "olwlo",
+   "olwlo",
+   ".odo.",
+   "..o..",
+   "..o.."
+  ],
+  "down": [
+   ".o.o.",
+   "olwlo",
+   ".owo.",
+   "olwlo",
+   ".o.o."
   ]
  },
  "beak": {

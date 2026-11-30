@@ -13,7 +13,7 @@
 //   arrive(p, plan)     move 목표에 닿았을 때
 //   tick(p, now, dt)    매 프레임 항상(소품 생성 타이머, 놀람 감지 등)
 //   tap(p, event)       눌렀다 뗐을 때
-//   grabbed(p)          드래그 시작, dropped(p) 내려놓은 뒤, cleanup(p) 끌 때 소품 정리
+//   grabbed(p)          드래그 시작, whileDragged(p, now, dt) 매달린 동안 매 프레임, dropped(p) 내려놓은 뒤, cleanup(p) 끌 때 소품 정리
 (() => {
   if (window.PetKit) return;
 
@@ -282,9 +282,14 @@
     };
     p.itemCenter = (item) => [item.x + item.w / 2, item.y + item.h / 2];
     // 깃털처럼 흔들리며 떨어지다 사라지는 소품. 엔진이 움직이고 지운다.
+    // vx·vy로 처음에 튀어 나가고(위로 뜨려면 vy를 음수로), 공기 저항에 느려진 뒤 fall 속도로 흔들리며 내려앉는다.
     p.drift = (name, cx, cy, opts) => {
       const item = p.makeItem(name, cx, cy);
-      item.drift = Object.assign({ fall: 28, sway: 12, vx: 0, ms: 3200, start: performance.now(), baseX: item.x, baseY: item.y }, opts || {});
+      item.drift = Object.assign(
+        { vx: 0, vy: 0, fall: 28, gravity: 140, sway: 12, swayHz: 3.2, ms: 3200, phase: rand(0, Math.PI * 2) },
+        opts || {},
+        { start: performance.now(), px: item.x, py: item.y },
+      );
       return item;
     };
     // 먼지, 껍질 부스러기 같은 작은 점.
@@ -393,9 +398,16 @@
         if (!item.drift) return;
         const d = item.drift;
         const t = (now - d.start) / 1000;
-        item.x = d.baseX + d.vx * t + Math.sin(t * 3.2) * d.sway;
-        item.y = d.baseY + d.fall * t;
-        p.placeItem(item, Math.sin(t * 3.2) * 25);
+        d.vx -= d.vx * Math.min(1, 2.2 * dt);
+        d.vy = Math.min(d.fall, d.vy + d.gravity * dt);
+        d.px += d.vx * dt;
+        d.py += d.vy * dt;
+        // 떨어질 때만 좌우로 하늘거린다(튀어 오르는 동안은 흔들림을 줄인다).
+        const settle = Math.max(0, Math.min(1, (d.vy + 20) / (d.fall + 20)));
+        const wave = Math.sin(t * d.swayHz + d.phase);
+        item.x = d.px + wave * d.sway * settle;
+        item.y = d.py;
+        p.placeItem(item, wave * 30 * settle + d.vx * 0.15);
         if (now - d.start > d.ms) p.removeItem(item, true);
       });
     };
@@ -416,6 +428,7 @@
       p.spin = 0;
       stepItems(now, dt);
       if (def.tick && p.mode !== "leave" && p.mode !== "drag") def.tick(p, now, dt);
+      if (def.whileDragged && p.mode === "drag") def.whileDragged(p, now, dt);
 
       let frame = def.idleFrame;
       if (p.mode === "move") {

@@ -272,6 +272,20 @@ ITEMS = {
     ],
 }
 
+# 날아오를 때 흩날리는 깃털 종류: 작은 깃털, 끝이 검은 날개깃, 솜털
+ITEMS["featherS"] = [".o.", "olo", "owo", "olo", ".o.", ".o."]
+ITEMS["featherK"] = [
+    "..o..",
+    ".oko.",
+    "olwlo",
+    "olwlo",
+    "olwlo",
+    ".odo.",
+    "..o..",
+    "..o..",
+]
+ITEMS["down"] = [".o.o.", "olwlo", ".owo.", "olwlo", ".o.o."]
+
 # 프레임별 부리 끝(그림 칸, 오른쪽을 볼 때). 빵부스러기를 쪼는 위치를 맞춘다.
 BEAK = {"peck0": [18.0, 14.0], "stand": [18.0, 4.0]}
 

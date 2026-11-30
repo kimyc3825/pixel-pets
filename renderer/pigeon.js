@@ -1,10 +1,10 @@
 // 픽셀 비둘기. 그림은 sprites/pigeon.js(tools/pigeon_build.py가 만든다).
 // - 고개를 앞뒤로 까딱이며 걷고, 바닥을 콕콕 쪼며 돌아다닌다.
 // - 목을 부풀리고 꽁지를 끌며 빙글 돌면서 "구구구" 운다.
-// - 커서가 가까이에서 빠르게 움직이거나 누르면 "푸드덕" 날아올라 다른 곳에 내려앉고, 깃털 한 장이 흔들리며 떨어진다.
+// - 커서가 가까이에서 빠르게 움직이거나 누르면 "푸드덕" 날아올라 다른 곳에 내려앉고, 깃털과 솜털이 확 흩날린 뒤 하늘하늘 떨어진다.
 // - 가끔 빵부스러기가 흩뿌려진다. 멀면 날아가고 가까우면 걸어가 하나씩 쪼아 먹는다.
 // - 볕을 쬐듯 몸을 동그랗게 부풀려 쉬거나 졸고, 날개 속을 다듬는다.
-// - 드래그하면 등을 잡혀 날개를 퍼덕이고, 놓으면 짧게 날아 도망간다.
+// - 드래그하면 등을 잡혀 날개를 퍼덕이며 깃털이 계속 빠진다(세게 흔들수록 더). 놓으면 날아 도망간다.
 (() => {
   const BEAK_PECK = [18.0, 14.0];
   const STARTLE_DIST = 80;
@@ -41,10 +41,34 @@
     p.data.flyDist = Math.max(1, Math.hypot(p.tx - p.x, p.ty - p.y));
   };
 
+  // 깃털을 흩뿌린다. 화면에 너무 많이 쌓이지 않게 동시에 떠 있는 깃털 수를 제한한다.
+  const MAX_FEATHERS = 18;
+  let feathers = [];
+  const shed = (p, count, power) => {
+    if (p.reducedMotion) return;
+    feathers = feathers.filter((f) => f.el.isConnected !== false && !f.el.removed && f.el.style.opacity !== "0");
+    const [cx, cy] = p.center();
+    for (let i = 0; i < count && feathers.length < MAX_FEATHERS; i += 1) {
+      const kind = p.pick(["feather", "feather", "featherK", "featherS", "featherS", "down"]);
+      const light = kind === "down" || kind === "featherS";
+      feathers.push(
+        p.drift(kind, cx + p.rand(-14, 14), cy + p.rand(-10, 6), {
+          vx: p.rand(-1, 1) * power * 1.2,
+          vy: -p.rand(0.3, 1) * power,
+          fall: light ? p.rand(12, 20) : p.rand(20, 32),
+          gravity: light ? 90 : 140,
+          sway: light ? p.rand(14, 22) : p.rand(8, 16),
+          swayHz: p.rand(2.4, 4),
+          ms: p.rand(4200, 6500),
+        }),
+      );
+    }
+  };
+
   const takeOff = (p, line) => {
     p.say(line || p.pick(["푸드덕!", "구구?!", "푸드덕"]), 1100);
     const [cx, cy] = p.center();
-    if (!p.reducedMotion) p.drift("feather", cx - 6 * p.dir, cy, { vx: p.rand(-14, 14), fall: 22, sway: 14, ms: 3600 });
+    shed(p, Math.floor(p.rand(6, 10)), 170);
     for (let i = 0; i < 4; i += 1) p.puff(cx + p.rand(-12, 12), p.y + p.h - 6, "#d8d2c4", p.rand(-18, 18), p.rand(-10, -2));
     let spot = null;
     for (let i = 0; i < 8; i += 1) {
@@ -145,6 +169,7 @@
     arrive(p, plan) {
       if (plan === "landed") {
         p.setMode("stand", p.rand(1200, 2500));
+        if (Math.random() < 0.5) shed(p, Math.floor(p.rand(1, 3)), 50);
         if (Math.random() < 0.3) p.say("구구", 900);
       } else if (plan === "forage") {
         p.setMode("peck", p.rand(1200, 2600));
@@ -265,12 +290,22 @@
     },
     grabbed(p) {
       p.data.eating = null;
+      shed(p, Math.floor(p.rand(4, 7)), 120);
+      p.data.nextShed = performance.now() + p.rand(250, 500);
+    },
+    whileDragged(p, now) {
+      // 붙잡혀 퍼덕이는 동안 깃털이 계속 빠진다. 세게 흔들수록 더 자주.
+      if (now < p.data.nextShed) return;
+      const shaking = p.mouseSpeed > 600;
+      shed(p, shaking ? 2 : 1, shaking ? 140 : 80);
+      p.data.nextShed = now + (shaking ? p.rand(120, 260) : p.rand(300, 650));
     },
     dropped(p) {
       takeOff(p, p.pick(["푸드덕!", "구구!!"]));
     },
     cleanup() {
       crumbList = [];
+      feathers = [];
     },
   });
 })();
