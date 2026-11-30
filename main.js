@@ -9,7 +9,8 @@ const path = require("path");
 
 let win = null;
 let tray = null;
-let petState = { cat: false, dog: false };
+// 화면이 보고한 동물 목록: [{ key, label, on }]. 트레이 메뉴의 체크 항목이 된다.
+let petList = [];
 let quitting = false;
 
 if (!app.requestSingleInstanceLock()) {
@@ -85,8 +86,15 @@ const buildMenu = () => {
   if (!tray) return;
   tray.setContextMenu(
     Menu.buildFromTemplate([
-      { label: "고양이", type: "checkbox", checked: petState.cat, click: () => send("cat:toggle") },
-      { label: "강아지", type: "checkbox", checked: petState.dog, click: () => send("dog:toggle") },
+      ...petList.map((pet) => ({
+        label: pet.label,
+        type: "checkbox",
+        checked: pet.on,
+        click: () => send(`${pet.key}:toggle`),
+      })),
+      { type: "separator" },
+      { label: "모두 켜기", click: () => send("all:show") },
+      { label: "모두 끄기", click: () => send("all:hide") },
       { type: "separator" },
       { label: "종료", click: quitApp },
     ]),
@@ -97,8 +105,9 @@ ipcMain.on("set-clickable", (_event, clickable) => {
   if (win) win.setIgnoreMouseEvents(!clickable, { forward: true });
 });
 
-ipcMain.on("pets-state", (_event, state) => {
-  petState = { cat: !!state.cat, dog: !!state.dog };
+ipcMain.on("pets-state", (_event, list) => {
+  if (!Array.isArray(list)) return;
+  petList = list.map((pet) => ({ key: String(pet.key), label: String(pet.label), on: !!pet.on }));
   buildMenu();
 });
 
