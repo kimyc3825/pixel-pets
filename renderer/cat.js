@@ -1,7 +1,7 @@
-// 바탕화면 위를 돌아다니는 픽셀 고양이. fats-system 터미널의 terminal_cat.js에서 tools/adapt_from_terminal.py로 만든다.
+// 화면 위를 돌아다니는 픽셀 고양이. 엔진(petkit.js)을 쓰지 않는 독립 스크립트다.
 // 걷기, 달리기, 와다다, 앉기(꼬리 흔들기, 하품), 잠자기, 기지개, 사냥(커서 덮치기)을 오간다. 1.2초 안에 세 번 누르면 와다다로 도망간다.
-// 트레이 메뉴로 켜고 끈다. 켜짐 여부와 위치는 localStorage에 남는다.
-// 클릭: 그림이 칠해진 칸 위에서만 클릭을 받고 나머지는 바탕화면이나 다른 창으로 통과한다(호스트가 창의 클릭 통과를 바꾼다).
+// window.__pets.cat(show, hide, toggle)로 켜고 끈다. 데스크톱은 트레이 메뉴, 웹페이지는 web.js가 부른다. 켜짐 여부와 위치는 localStorage에 남는다.
+// 클릭: 그림이 칠해진 칸 위에서만 클릭을 받고 나머지는 아래(웹페이지, 데스크톱에서는 바탕화면)로 통과한다.
 // 드래그하면 목덜미를 잡혀 축 늘어진 채 매달려 따라오고, 손을 빨리 움직이면 몸이 흔들린다.
 // 그림은 아래 FRAMES·HANG의 글자 지도이고 글자마다 PALETTE 색 하나에 대응한다('.'은 투명).
 (() => {
@@ -10,12 +10,14 @@
   }
   window.__pixelPetCat = true;
 
-  const STORAGE_KEY = "pixel_pets_cat_v1";
+  // 페이지가 스크립트보다 먼저 window.PIXEL_PETS = { topGap, storagePrefix }를 정하면 그 값을 쓴다.
+  const CFG = window.PIXEL_PETS || {};
+  const STORAGE_KEY = (CFG.storagePrefix || "pixel_pets_") + "cat_v1";
   const W = 26;
   const H = 17;
   const SCALE = 3;
   const EDGE = 8;
-  const TOP_GAP = 8;
+  const TOP_GAP = typeof CFG.topGap === "number" ? CFG.topGap : 8;
 
   // o 윤곽선, b 털, h 밝은 털, s 줄무늬, d 그늘, w 흰 털, c 흰 털 그늘, e 눈, k 눈 반짝임, p 귀 안쪽과 입, n 코
   // 드래그할 때 목덜미를 잡혀 매달린 그림. 잡는 곳(목덜미)은 그림 가운데 위쪽 HANG_ANCHOR_ROW 칸이다.
@@ -483,22 +485,7 @@
 
   const style = document.createElement("style");
   style.textContent = `
-.terminal-cat-egg {
-  display: block;
-  padding: 14px 0 10px;
-  text-align: center;
-  font-size: 12px;
-  line-height: 1;
-  opacity: 0.06;
-  cursor: default;
-  user-select: none;
-  transition: opacity 0.4s;
-}
-.terminal-cat-egg:hover {
-  opacity: 0.7;
-  cursor: pointer;
-}
-.terminal-cat {
+.pixel-pet-cat {
   position: fixed;
   left: 0;
   top: 0;
@@ -509,7 +496,7 @@
   transition: opacity 0.6s;
   will-change: transform;
 }
-.terminal-cat canvas {
+.pixel-pet-cat canvas {
   position: absolute;
   left: 0;
   top: 0;
@@ -520,7 +507,7 @@
   touch-action: none;
   transform-origin: 50% ${HANG_ANCHOR_Y}px;
 }
-.terminal-cat-bubble {
+.pixel-pet-cat-bubble {
   position: absolute;
   left: 50%;
   bottom: 100%;
@@ -537,10 +524,10 @@
   opacity: 0;
   transition: opacity 0.2s;
 }
-.terminal-cat-bubble.is-shown {
+.pixel-pet-cat-bubble.is-shown {
   opacity: 1;
 }
-.terminal-cat-dust {
+.pixel-pet-cat-dust {
   position: fixed;
   left: 0;
   top: 0;
@@ -549,9 +536,9 @@
   height: 6px;
   background: #e6d6bb;
   pointer-events: none;
-  animation: terminal-cat-dust 0.5s ease-out forwards;
+  animation: pixel-pet-cat-dust 0.5s ease-out forwards;
 }
-@keyframes terminal-cat-dust {
+@keyframes pixel-pet-cat-dust {
   from { opacity: 0.85; transform: translate(var(--dust-x), var(--dust-y)) scale(1); }
   to { opacity: 0; transform: translate(calc(var(--dust-x) + var(--dust-dx)), calc(var(--dust-y) - 8px)) scale(2.2); }
 }
@@ -787,7 +774,7 @@
     if (!spec.dustMs || now < nextDust) return;
     nextDust = now + spec.dustMs;
     const dust = document.createElement("div");
-    dust.className = "terminal-cat-dust";
+    dust.className = "pixel-pet-cat-dust";
     const backX = dir > 0 ? x + 10 : x + W * SCALE - 16;
     dust.style.setProperty("--dust-x", `${Math.round(backX + rand(-4, 4))}px`);
     dust.style.setProperty("--dust-y", `${Math.round(y + H * SCALE - 8 + rand(-3, 2))}px`);
@@ -962,7 +949,7 @@
     if (root) return;
     if (!sprites.sit) buildSprites();
     root = document.createElement("div");
-    root.className = "terminal-cat";
+    root.className = "pixel-pet-cat";
     root.setAttribute("aria-hidden", "true");
     canvas = document.createElement("canvas");
     canvas.width = W;
@@ -974,7 +961,7 @@
     canvas.addEventListener("pointercancel", onCancel);
     canvas.addEventListener("lostpointercapture", onCancel);
     bubble = document.createElement("span");
-    bubble.className = "terminal-cat-bubble";
+    bubble.className = "pixel-pet-cat-bubble";
     root.appendChild(bubble);
     root.appendChild(canvas);
     document.body.appendChild(root);
@@ -1127,21 +1114,7 @@
     setMode("sit", 2500);
   };
 
-  const onClick = (event) => {
-    const egg = event.target && event.target.closest ? event.target.closest("[data-terminal-cat-egg]") : null;
-    if (!egg) return;
-    event.preventDefault();
-    if (root && mode !== "leave") {
-      writeState({ on: false });
-      despawn();
-    } else if (!root) {
-      writeState({ on: true });
-      spawn({}, egg.getBoundingClientRect());
-    }
-  };
-
   const start = () => {
-    document.addEventListener("click", onClick);
     document.addEventListener("click", onClickCapture, true);
     document.addEventListener(
       "pointermove",
@@ -1168,10 +1141,10 @@
       label: "고양이",
       isOn: () => !!root && mode !== "leave",
       hasState: () => readState().on !== undefined,
-      show: () => {
+      show: (fromRect) => {
         if (root) return;
         writeState({ on: true });
-        spawn({}, null);
+        spawn({}, fromRect || null);
       },
       hide: () => {
         if (!root || mode === "leave") return;

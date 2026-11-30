@@ -1,0 +1,208 @@
+// 브라우저 없이 Node에서 돌리는 연기 테스트. 가짜 DOM 위에서 시간을 빠르게 돌리며 오류가 나지 않는지와 켜고 끄기, 저장, 설정값을 본다.
+// 사용: node tests/smoke.js [분]   (기본 3분. 먼저 python tools/build_web.py로 web/pixel-pets.js를 만든다)
+// 그림이 제대로 보이는지, 실제 마우스로 끌기가 되는지는 확인하지 못한다. 그것은 데스크톱 앱이나 web/demo.html에서 본다.
+const fs = require("fs");
+const path = require("path");
+const vm = require("vm");
+
+const ROOT = path.resolve(__dirname, "..");
+const MINUTES = Number(process.argv[2] || 3);
+const ALL = ["cat", "dog", "pigeon", "squirrel", "rabbit", "frog", "hedgehog", "duck", "chicken"];
+let failed = 0;
+const check = (ok, msg) => {
+  console.log(`${ok ? "ok  " : "FAIL"} ${msg}`);
+  if (!ok) failed += 1;
+};
+
+const makeWorld = (extraWindow) => {
+  let now = 0;
+  let rid = 0;
+  let rafs = [];
+  const timers = [];
+  const docL = {};
+  const winL = {};
+  const store = {};
+  const mkEl = (tag) => {
+    const el = {
+      tag,
+      children: [],
+      listeners: {},
+      attrs: {},
+      style: { setProperty() {} },
+      classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
+      setAttribute(k, v) {
+        this.attrs[k] = String(v);
+      },
+      getAttribute(k) {
+        return k in this.attrs ? this.attrs[k] : null;
+      },
+      appendChild(c) {
+        this.children.push(c);
+        c.parentNode = this;
+        return c;
+      },
+      removeChild(c) {
+        this.children = this.children.filter((x) => x !== c);
+      },
+      remove() {
+        this.removed = true;
+      },
+      addEventListener(t, f) {
+        this.listeners[t] = f;
+      },
+      closest(sel) {
+        const m = /^\[([\w-]+)\]$/.exec(sel);
+        return m && m[1] in this.attrs ? this : null;
+      },
+      getContext: () => ({ clearRect() {}, drawImage() {}, fillRect() {}, save() {}, restore() {}, translate() {}, scale() {}, rotate() {} }),
+      getBoundingClientRect: () => ({ left: 300, top: 300, width: 10, height: 10, right: 310, bottom: 310 }),
+    };
+    return el;
+  };
+  const win = Object.assign(
+    {
+      innerWidth: 1600,
+      innerHeight: 900,
+      localStorage: {
+        getItem: (k) => (k in store ? store[k] : null),
+        setItem: (k, v) => {
+          store[k] = String(v);
+        },
+      },
+      matchMedia: () => ({ matches: false }),
+      requestAnimationFrame: (f) => {
+        rid += 1;
+        f.__id = rid;
+        rafs.push(f);
+        return rid;
+      },
+      cancelAnimationFrame: (id) => {
+        rafs = rafs.filter((f) => f.__id !== id);
+      },
+      setTimeout: (f, ms) => timers.push({ at: now + (ms || 0), f }),
+      clearTimeout: () => {},
+      addEventListener: (t, f) => {
+        winL[t] = (winL[t] || []).concat(f);
+      },
+      dispatchEvent: (e) => (winL[e.type] || []).forEach((f) => f(e)),
+    },
+    extraWindow || {},
+  );
+  const doc = {
+    readyState: "loading",
+    head: mkEl("head"),
+    body: mkEl("body"),
+    documentElement: mkEl("html"),
+    createElement: mkEl,
+    addEventListener: (t, f) => {
+      docL[t] = (docL[t] || []).concat(f);
+    },
+    removeEventListener: () => {},
+    elementFromPoint: () => null,
+  };
+  // 브라우저처럼 전역 객체가 곧 window가 되게 한다
+  Object.assign(win, { document: doc, performance: { now: () => now }, console });
+  win.Event = function (t) {
+    this.type = t;
+  };
+  win.window = win;
+  const ctx = vm.createContext(win);
+  const load = (file) => vm.runInContext(fs.readFileSync(file, "utf8"), ctx, { filename: file });
+  const ready = () => {
+    doc.readyState = "complete";
+    (docL.DOMContentLoaded || []).forEach((f) => f());
+  };
+  const run = (ms) => {
+    const end = now + ms;
+    while (now < end) {
+      now += 16;
+      for (let i = timers.length - 1; i >= 0; i -= 1) if (timers[i].at <= now) timers.splice(i, 1)[0].f();
+      const due = rafs;
+      rafs = [];
+      due.forEach((g) => g(now));
+    }
+  };
+  const click = (target) => {
+    const ev = { target, clientX: 305, clientY: 305, preventDefault() {}, stopPropagation() {}, stopImmediatePropagation() {} };
+    (docL.click || []).forEach((f) => f(ev));
+  };
+  return { win, doc, store, load, ready, run, click, mkEl };
+};
+
+// 1) 웹페이지: 묶음 파일 + 설정값
+{
+  const bundle = path.join(ROOT, "web", "pixel-pets.js");
+  const w = makeWorld({ PIXEL_PETS: { topGap: 300, storagePrefix: "test_", autoShow: ["duck", "cat"] } });
+  w.load(bundle);
+  w.ready();
+  w.run(2000);
+  const P = w.win.PixelPets;
+  check(!!P, "웹: window.PixelPets가 생긴다");
+  check(P.list().map((x) => x.key).sort().join() === ALL.slice().sort().join(), `웹: 동물 ${ALL.length}마리가 등록된다`);
+  const on = () => P.list().filter((x) => x.on).map((x) => x.key).sort().join();
+  check(on() === "cat,duck", `웹: autoShow에 든 동물만 처음에 켜진다 (${on()})`);
+  const egg = w.mkEl("span");
+  egg.setAttribute("data-pixel-pet-toggle", "rabbit");
+  w.click(egg);
+  w.run(1000);
+  check(P.isOn("rabbit"), "웹: data-pixel-pet-toggle 요소를 누르면 그 동물이 켜진다");
+  const all = w.mkEl("span");
+  all.setAttribute("data-pixel-pet-toggle", "all");
+  w.click(all);
+  w.run(2000);
+  check(on() === "", "웹: all 토글은 하나라도 켜져 있으면 모두 끈다");
+  w.click(all);
+  w.run(2000);
+  check(on() === ALL.slice().sort().join(), "웹: all 토글을 다시 누르면 모두 켠다");
+  let err = null;
+  try {
+    w.run(MINUTES * 60000);
+  } catch (e) {
+    err = e;
+  }
+  check(!err, `웹: 9마리를 ${MINUTES}분 돌려도 오류가 없다${err ? " - " + err.stack : ""}`);
+  w.win.dispatchEvent(new (function (t) {
+    this.type = t;
+  })("pagehide"));
+  const saved = Object.keys(w.store);
+  check(saved.length === ALL.length && saved.every((k) => k.startsWith("test_")), `웹: storagePrefix로 저장한다 (${saved.join(",")})`);
+  const ys = saved.map((k) => JSON.parse(w.store[k]).y).filter((y) => typeof y === "number");
+  check(ys.length > 0 && ys.every((y) => y >= 300), `웹: topGap(300) 위로 올라가지 않는다 (가장 위 y=${Math.min.apply(null, ys).toFixed(0)})`);
+}
+
+// 2) 데스크톱 앱: renderer/index.html의 순서대로 + host.js
+{
+  const sent = [];
+  let cmd = null;
+  const w = makeWorld({
+    petsHost: {
+      setClickable: (c) => sent.push(["click", c]),
+      reportState: (s) => sent.push(["state", s]),
+      onCommand: (f) => {
+        cmd = f;
+      },
+    },
+  });
+  const html = fs.readFileSync(path.join(ROOT, "renderer", "index.html"), "utf8");
+  const srcs = Array.from(html.matchAll(/<script src="([^"]+)"/g)).map((m) => m[1]);
+  srcs.forEach((s) => w.load(path.join(ROOT, "renderer", s)));
+  w.ready();
+  w.run(2000);
+  const last = () => sent.filter((s) => s[0] === "state").pop()[1];
+  check(last().length === ALL.length && last().every((s) => s.on), "데스크톱: 처음 실행하면 9마리 모두 켜진다");
+  cmd("rabbit:toggle");
+  w.run(2000);
+  check(last().find((s) => s.key === "rabbit").on === false, "데스크톱: 트레이 토글로 토끼가 꺼진다");
+  cmd("all:hide");
+  w.run(2000);
+  check(last().every((s) => !s.on), "데스크톱: 모두 끄기");
+  cmd("all:show");
+  w.run(2000);
+  check(last().every((s) => s.on), "데스크톱: 모두 켜기");
+  cmd("save");
+  const saved = Object.keys(w.store);
+  check(saved.length === ALL.length && saved.every((k) => k.startsWith("pixel_pets_")), "데스크톱: 기본 저장 키(pixel_pets_)로 저장한다");
+}
+
+console.log(failed ? `\n${failed}개 실패` : "\n모두 통과");
+process.exit(failed ? 1 : 0);

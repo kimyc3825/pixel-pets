@@ -1,8 +1,8 @@
-// 바탕화면 위를 돌아다니는 픽셀 강아지. fats-system 터미널의 terminal_dog.js에서 tools/adapt_from_terminal.py로 만든다.
+// 화면 위를 돌아다니는 픽셀 강아지. 엔진(petkit.js)을 쓰지 않는 독립 스크립트다.
 // 주인(커서)에게 달려와 꼬리 흔들기, 냄새 맡으며 걷기, 땅 파기, 짖기, 배 보이기, 뼈다귀 씹고 묻기, 공 물어오기.
 // 공 놀이: 강아지를 누르면 공을 물고 와 커서 근처에 내려놓는다. 공을 누르면 던져지고, 물어온 뒤 커서를 따라와 내려놓는다.
-// 트레이 메뉴로 켜고 끈다. 켜짐 여부와 위치는 localStorage에 남는다.
-// 클릭: 그림이 칠해진 칸과 바닥의 공 위에서만 클릭을 받고 나머지는 바탕화면이나 다른 창으로 통과한다.
+// window.__pets.dog(show, hide, toggle)로 켜고 끈다. 데스크톱은 트레이 메뉴, 웹페이지는 web.js가 부른다. 켜짐 여부와 위치는 localStorage에 남는다.
+// 클릭: 그림이 칠해진 칸과 바닥의 공 위에서만 클릭을 받고 나머지는 아래(웹페이지, 데스크톱에서는 바탕화면)로 통과한다.
 // 드래그하면 꼬리를 잡혀 거꾸로 데롱데롱 매달린 채 네 발을 허우적댄다.
 // 그림은 아래 FRAMES·ITEMS·HANG의 글자 지도이고 글자마다 PALETTE 색 하나에 대응한다('.'은 투명).
 (() => {
@@ -11,12 +11,14 @@
   }
   window.__pixelPetDog = true;
 
-  const STORAGE_KEY = "pixel_pets_dog_v1";
+  // 페이지가 스크립트보다 먼저 window.PIXEL_PETS = { topGap, storagePrefix }를 정하면 그 값을 쓴다.
+  const CFG = window.PIXEL_PETS || {};
+  const STORAGE_KEY = (CFG.storagePrefix || "pixel_pets_") + "dog_v1";
   const W = 26;
   const H = 17;
   const SCALE = 3;
   const EDGE = 8;
-  const TOP_GAP = 8;
+  const TOP_GAP = typeof CFG.topGap === "number" ? CFG.topGap : 8;
 
   // 드래그할 때 꼬리를 잡혀 거꾸로 매달린 그림. 잡는 곳(꼬리 끝)은 그림 가운데 맨 위 HANG_ANCHOR_ROW 칸이다.
   const HANG = {
@@ -656,28 +658,14 @@
     ".q-toggle",
     ".q-checkbox",
     ".q-table tbody tr",
-    "[data-terminal-cat-egg]",
-    "[data-terminal-dog-egg]",
+    "[data-pixel-pet-toggle]",
   ].join(",");
 
   const ALL_FRAMES = Object.assign({}, FRAMES, HANG);
 
   const style = document.createElement("style");
   style.textContent = `
-.terminal-dog-egg {
-  padding: 0 4px;
-  font-size: 12px;
-  line-height: 1;
-  opacity: 0.06;
-  cursor: default;
-  user-select: none;
-  transition: opacity 0.4s;
-}
-.terminal-dog-egg:hover {
-  opacity: 0.7;
-  cursor: pointer;
-}
-.terminal-dog {
+.pixel-pet-dog {
   position: fixed;
   left: 0;
   top: 0;
@@ -688,7 +676,7 @@
   transition: opacity 0.6s;
   will-change: transform;
 }
-.terminal-dog canvas {
+.pixel-pet-dog canvas {
   position: absolute;
   left: 0;
   top: 0;
@@ -699,15 +687,15 @@
   touch-action: none;
   transform-origin: 50% ${HANG_ANCHOR_Y}px;
 }
-.terminal-dog-item canvas {
+.pixel-pet-dog-item canvas {
   display: block;
   image-rendering: pixelated;
 }
-.terminal-dog-item.is-throwable {
+.pixel-pet-dog-item.is-throwable {
   pointer-events: auto;
   cursor: pointer;
 }
-.terminal-dog-bubble {
+.pixel-pet-dog-bubble {
   position: absolute;
   left: 50%;
   bottom: 100%;
@@ -724,10 +712,10 @@
   opacity: 0;
   transition: opacity 0.2s;
 }
-.terminal-dog-bubble.is-shown {
+.pixel-pet-dog-bubble.is-shown {
   opacity: 1;
 }
-.terminal-dog-item {
+.pixel-pet-dog-item {
   position: fixed;
   left: 0;
   top: 0;
@@ -735,18 +723,18 @@
   pointer-events: none;
   will-change: transform;
 }
-.terminal-dog-item.is-carried {
+.pixel-pet-dog-item.is-carried {
   z-index: 5501;
 }
-.terminal-dog-item.is-new canvas {
-  animation: terminal-dog-pop 0.35s ease-out;
+.pixel-pet-dog-item.is-new canvas {
+  animation: pixel-pet-dog-pop 0.35s ease-out;
 }
-@keyframes terminal-dog-pop {
+@keyframes pixel-pet-dog-pop {
   0% { transform: scale(0); }
   70% { transform: scale(1.3); }
   100% { transform: scale(1); }
 }
-.terminal-dog-dust {
+.pixel-pet-dog-dust {
   position: fixed;
   left: 0;
   top: 0;
@@ -754,9 +742,9 @@
   width: 6px;
   height: 6px;
   pointer-events: none;
-  animation: terminal-dog-dust 0.55s ease-out forwards;
+  animation: pixel-pet-dog-dust 0.55s ease-out forwards;
 }
-@keyframes terminal-dog-dust {
+@keyframes pixel-pet-dog-dust {
   from { opacity: 0.9; transform: translate(var(--dust-x), var(--dust-y)) scale(1); }
   to { opacity: 0; transform: translate(calc(var(--dust-x) + var(--dust-dx)), calc(var(--dust-y) + var(--dust-dy))) scale(1.8); }
 }
@@ -907,7 +895,7 @@
   const makeItem = (name) => {
     const rows = ITEMS[name];
     const el = document.createElement("div");
-    el.className = "terminal-dog-item is-new";
+    el.className = "pixel-pet-dog-item is-new";
     const itemCanvas = paint(rows);
     itemCanvas.style.width = `${rows[0].length * SCALE}px`;
     itemCanvas.style.height = `${rows.length * SCALE}px`;
@@ -1056,7 +1044,7 @@
     if (!every || now < nextDust) return;
     nextDust = now + every;
     const dust = document.createElement("div");
-    dust.className = "terminal-dog-dust";
+    dust.className = "pixel-pet-dog-dust";
     dust.style.background = color;
     const px = fromFront ? (dir > 0 ? x + 54 : x + W * SCALE - 60) : dir > 0 ? x + 10 : x + W * SCALE - 16;
     dust.style.setProperty("--dust-x", `${Math.round(px + rand(-4, 4))}px`);
@@ -1430,7 +1418,7 @@
     if (root) return;
     if (!sprites.sit) buildSprites();
     root = document.createElement("div");
-    root.className = "terminal-dog";
+    root.className = "pixel-pet-dog";
     root.setAttribute("aria-hidden", "true");
     canvas = document.createElement("canvas");
     canvas.width = W;
@@ -1442,7 +1430,7 @@
     canvas.addEventListener("pointercancel", onCancel);
     canvas.addEventListener("lostpointercapture", onCancel);
     bubble = document.createElement("span");
-    bubble.className = "terminal-dog-bubble";
+    bubble.className = "pixel-pet-dog-bubble";
     root.appendChild(bubble);
     root.appendChild(canvas);
     document.body.appendChild(root);
@@ -1612,21 +1600,7 @@
     }
   };
 
-  const onClick = (event) => {
-    const egg = event.target && event.target.closest ? event.target.closest("[data-terminal-dog-egg]") : null;
-    if (!egg) return;
-    event.preventDefault();
-    if (root && mode !== "leave") {
-      writeState({ on: false });
-      despawn();
-    } else if (!root) {
-      writeState({ on: true });
-      spawn({}, egg.getBoundingClientRect());
-    }
-  };
-
   const start = () => {
-    document.addEventListener("click", onClick);
     document.addEventListener("click", onClickCapture, true);
     document.addEventListener(
       "pointermove",
@@ -1653,10 +1627,10 @@
       label: "강아지",
       isOn: () => !!root && mode !== "leave",
       hasState: () => readState().on !== undefined,
-      show: () => {
+      show: (fromRect) => {
         if (root) return;
         writeState({ on: true });
-        spawn({}, null);
+        spawn({}, fromRect || null);
       },
       hide: () => {
         if (!root || mode === "leave") return;

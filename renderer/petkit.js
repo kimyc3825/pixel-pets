@@ -1,4 +1,4 @@
-// 새 동물(비둘기·다람쥐·토끼)이 함께 쓰는 엔진. 고양이·강아지는 터미널에서 변환한 독립 스크립트라 이 엔진을 쓰지 않는다.
+// 고양이·강아지를 뺀 동물들이 함께 쓰는 엔진. 고양이·강아지는 먼저 만든 독립 스크립트라 이 엔진을 쓰지 않는다.
 // 동물 스크립트는 PetKit.create(def)에 그림(window.PET_SPRITES[key])과 행동 함수만 넘긴다.
 // 엔진이 맡는 것: 그리기와 좌우 반전, 이동(gait), 말풍선, 소품, 드래그(매달린 그림과 감쇠 진자 흔들림),
 // 누르기와 드래그 구분, 클릭 통과 보고, 위치 저장, 트레이 켜고 끄기 등록.
@@ -19,7 +19,10 @@
 
   const SCALE = 3;
   const EDGE = 8;
-  const TOP_GAP = 8;
+  // 페이지가 스크립트보다 먼저 window.PIXEL_PETS = { topGap, storagePrefix }를 정하면 그 값을 쓴다.
+  const CFG = window.PIXEL_PETS || {};
+  const TOP_GAP = typeof CFG.topGap === "number" ? CFG.topGap : 8;
+  const STORAGE_PREFIX = CFG.storagePrefix || "pixel_pets_";
 
   const style = document.createElement("style");
   style.textContent = `
@@ -129,7 +132,7 @@
     const FRAMES = art.frames;
     const HANG = art.hang;
     const HANG_ANCHOR_Y = (art.hangAnchorRow + 0.5) * SCALE;
-    const STORAGE_KEY = `pixel_pets_${def.key}_v1`;
+    const STORAGE_KEY = `${STORAGE_PREFIX}${def.key}_v1`;
     const sprites = {};
 
     let root = null;

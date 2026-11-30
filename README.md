@@ -1,8 +1,10 @@
 # Pixel Pets
 
-바탕화면 위를 돌아다니는 픽셀 동물들(고양이, 강아지, 비둘기, 다람쥐, 토끼, 개구리, 고슴도치, 오리 가족, 닭). Windows용 Electron 앱이다.
+화면 위를 돌아다니는 픽셀 동물들(고양이, 강아지, 비둘기, 다람쥐, 토끼, 개구리, 고슴도치, 오리 가족, 닭).
+Windows 바탕화면용 Electron 앱으로 쓰거나, 묶음 파일 하나(`web/pixel-pets.js`)를 웹페이지에 넣어 쓴다.
+에이전트가 이 저장소를 쓰거나 고칠 때는 [AGENTS.md](AGENTS.md)를 먼저 읽는다.
 
-## 실행
+## 데스크톱 앱 실행
 
 ```
 npm install
@@ -11,6 +13,16 @@ npm start
 
 - 작업 표시줄 오른쪽 트레이에 고양이 머리 아이콘이 생긴다. 오른쪽 클릭 메뉴에서 동물을 하나씩 켜고 끄거나, 모두 켜기·모두 끄기·종료를 한다.
 - 저장된 상태가 없는 동물(처음 실행했거나 새로 추가된 동물)은 나온다. 그 뒤로는 동물마다 마지막 켜짐 상태와 위치를 이어 간다.
+
+## 웹페이지에 넣기
+
+```html
+<script>window.PIXEL_PETS = { topGap: 44, autoShow: ["cat"] };</script>
+<script src="pixel-pets.js"></script>
+<button data-pixel-pet-toggle="dog">강아지</button>
+```
+
+설정값, 켜고 끄는 방법, 동물 일부만 묶는 법은 [AGENTS.md](AGENTS.md)에 있다. 예시는 `web/demo.html`.
 
 ## 조작
 
@@ -47,24 +59,22 @@ npm start
 | `main.js` | 주 모니터 작업 영역을 덮는 투명 창, 클릭 통과 전환, 트레이 메뉴 |
 | `preload.js` | 화면과 메인 프로세스 사이 통로 |
 | `renderer/host.js` | 동물들의 마우스 위치 보고를 모아 클릭 통과를 켜고 끔, 트레이 명령 전달 |
-| `renderer/cat.js`, `renderer/dog.js` | 고양이·강아지 그림과 행동. 직접 고치지 말고 아래처럼 터미널 원본에서 다시 만든다 |
-| `renderer/petkit.js` | 고양이·강아지를 뺀 동물들이 함께 쓰는 엔진(그리기, 이동, 말풍선, 소품, 드래그, 클릭 통과, 저장, 트레이 등록) |
+| `renderer/cat.js`, `renderer/dog.js` | 고양이·강아지 그림과 행동. 엔진을 쓰지 않는 독립 스크립트다 |
+| `renderer/petkit.js` | 고양이·강아지를 뺀 동물들이 함께 쓰는 엔진(그리기, 이동, 말풍선, 소품, 드래그, 클릭 통과, 저장, 켜고 끄기 등록) |
 | `renderer/pigeon.js`, `squirrel.js`, `rabbit.js`, `frog.js`, `hedgehog.js`, `duck.js`, `chicken.js` | 동물별 행동. 직접 고친다 |
 | `renderer/sprites/*.js` | 엔진을 쓰는 동물들의 그림 데이터. 생성기가 만든다 |
-| `tools/` | 그림 생성기와 변환 스크립트 |
+| `renderer/web.js` | 웹페이지용 호스트(`window.PixelPets`, `data-pixel-pet-toggle`) |
+| `web/pixel-pets.js` | 웹페이지용 묶음 파일. `python tools/build_web.py`가 만든다 |
+| `tools/` | 그림 생성기와 묶음 파일 생성기 |
+| `tests/smoke.js` | 연기 테스트(`node tests/smoke.js`) |
 
 ## 그림과 행동 고치기
 
 ### 고양이·강아지
 
-원본은 fats-system 터미널의 `ui/terminal/static/js/terminal_cat.js`, `terminal_dog.js`다.
-원본을 고친 뒤 아래로 데스크톱용을 다시 만든다.
-
-```
-python tools/adapt_from_terminal.py <terminal_cat.js 경로> <terminal_dog.js 경로>
-```
-
-그림 글자 지도는 `tools/cat_build.py`, `tools/dog_build.py`, `tools/hang_build.py`로 만든다(외부 패키지 없음).
+이 저장소의 `renderer/cat.js`, `renderer/dog.js`가 원본이다(전에는 fats-system 터미널이 원본이었다).
+행동과 그림 글자 지도(`FRAMES`, `HANG`)를 이 파일에서 직접 고친다.
+글자 지도는 `tools/cat_build.py`, `tools/dog_build.py`, `tools/hang_build.py`로 JSON을 뽑아 붙여 넣을 수도 있다(외부 패키지 없음).
 
 ### 비둘기·다람쥐·토끼·개구리·고슴도치·오리·닭
 
@@ -81,7 +91,9 @@ python tools/chicken_build.py
 ```
 
 생성기는 `tools/pixkit.py`(도형 칠하기, 자동 윤곽선, 미리보기 PNG)를 쓰고 `renderer/sprites/<동물>.js`를 쓴다.
-새 동물을 더할 때는 생성기와 행동 스크립트를 하나씩 만들고 `renderer/index.html`에 넣으면 트레이 메뉴에 자동으로 나온다.
+새 동물을 더할 때는 생성기와 행동 스크립트를 하나씩 만들고 `renderer/index.html`과 `tools/build_web.py`에 넣는다. 트레이 메뉴에는 자동으로 나온다.
+
+무엇을 고치든 끝나면 `python tools/build_web.py`로 묶음 파일을 다시 만들고 `node tests/smoke.js`를 돌린다.
 
 트레이 아이콘은 `python tools/make_icon.py`로 다시 만든다.
 
