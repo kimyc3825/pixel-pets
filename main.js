@@ -1,0 +1,120 @@
+// Pixel Pets 데스크톱 오버레이의 메인 프로세스.
+// 주 모니터 작업 영역(작업 표시줄 제외) 전체를 덮는 투명 창을 항상 위에 띄우고, 고양이·강아지는 그 안의 웹 화면(renderer/)이 그린다.
+// 창은 평소 클릭을 통과시킨다(setIgnoreMouseEvents + forward). 마우스가 동물이나 공 위에 오면 화면 쪽에서
+// set-clickable을 보내 그때만 클릭을 받는다. forward 덕분에 통과 중에도 마우스 이동은 화면에 전달된다.
+// 창은 포커스를 받지 않는다(focusable: false). 동물을 눌러도 쓰던 프로그램의 입력 포커스가 그대로 남는다.
+// 켜고 끄기와 종료는 작업 표시줄 트레이 아이콘 메뉴로 한다.
+const { app, BrowserWindow, Tray, Menu, ipcMain, screen, nativeImage } = require("electron");
+const path = require("path");
+
+let win = null;
+let tray = null;
+let petState = { cat: false, dog: false };
+let quitting = false;
+
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+}
+
+const fitToWorkArea = () => {
+  if (!win) return;
+  const { workArea } = screen.getPrimaryDisplay();
+  win.setBounds(workArea);
+};
+
+const createWindow = () => {
+  const { workArea } = screen.getPrimaryDisplay();
+  win = new BrowserWindow({
+    ...workArea,
+    transparent: true,
+    backgroundColor: "#00000000",
+    frame: false,
+    resizable: false,
+    movable: false,
+    minimizable: false,
+    maximizable: false,
+    fullscreenable: false,
+    skipTaskbar: true,
+    focusable: false,
+    hasShadow: false,
+    alwaysOnTop: true,
+    show: false,
+    webPreferences: {
+      preload: path.join(__dirname, "preload.js"),
+      contextIsolation: true,
+      nodeIntegration: false,
+      backgroundThrottling: false,
+    },
+  });
+  win.setAlwaysOnTop(true, "screen-saver");
+  win.setIgnoreMouseEvents(true, { forward: true });
+  win.loadFile(path.join(__dirname, "renderer", "index.html"));
+  win.once("ready-to-show", () => win.showInactive());
+
+  if (process.env.PIXEL_PETS_SNAPSHOT) {
+    // 점검용: 몇 초 뒤 이 창이 그린 내용만 PNG로 저장하고 끈다(다른 프로그램 화면은 담기지 않는다).
+    setTimeout(async () => {
+      const image = await win.webContents.capturePage();
+      require("fs").writeFileSync(process.env.PIXEL_PETS_SNAPSHOT, image.toPNG());
+      quitApp();
+    }, Number(process.env.PIXEL_PETS_SNAPSHOT_MS || 5000));
+  }
+};
+
+const send = (command) => {
+  if (win) win.webContents.send("command", command);
+};
+
+// 이 PC(Windows 11 26300, Electron 33)에서는 app.quit()·app.exit()·process.exit()는 물론 자기 자신에게 보내는 SIGKILL로도
+// 프로세스가 끝나지 않았다. 아무 창도 없는 최소 앱에서도 같았다(2026-11-30 확인). 바깥 프로세스(taskkill)로 끄면 바로 끝난다.
+// app.exit()을 먼저 부르면 그 안에서 멈춰 뒤의 타이머도 돌지 않는다. 그래서 화면에 위치 저장을 시키고
+// 트레이 아이콘을 지운 뒤 바로 taskkill로 자기 프로세스 묶음(화면·GPU 프로세스 포함)을 끝낸다.
+const quitApp = () => {
+  if (quitting) return;
+  quitting = true;
+  send("save");
+  setTimeout(() => {
+    if (tray) tray.destroy();
+    require("child_process")
+      .spawn("taskkill", ["/PID", String(process.pid), "/T", "/F"], { detached: true, stdio: "ignore", windowsHide: true })
+      .unref();
+  }, 300);
+};
+
+const buildMenu = () => {
+  if (!tray) return;
+  tray.setContextMenu(
+    Menu.buildFromTemplate([
+      { label: "고양이", type: "checkbox", checked: petState.cat, click: () => send("cat:toggle") },
+      { label: "강아지", type: "checkbox", checked: petState.dog, click: () => send("dog:toggle") },
+      { type: "separator" },
+      { label: "종료", click: quitApp },
+    ]),
+  );
+};
+
+ipcMain.on("set-clickable", (_event, clickable) => {
+  if (win) win.setIgnoreMouseEvents(!clickable, { forward: true });
+});
+
+ipcMain.on("pets-state", (_event, state) => {
+  petState = { cat: !!state.cat, dog: !!state.dog };
+  buildMenu();
+});
+
+app.whenReady().then(() => {
+  createWindow();
+  tray = new Tray(nativeImage.createFromPath(path.join(__dirname, "assets", "tray.png")));
+  tray.setToolTip("Pixel Pets");
+  buildMenu();
+  screen.on("display-metrics-changed", fitToWorkArea);
+  screen.on("display-added", fitToWorkArea);
+  screen.on("display-removed", fitToWorkArea);
+});
+
+app.on("window-all-closed", quitApp);
+app.on("before-quit", (event) => {
+  // 다른 경로(Windows 로그오프 등)로 끝낼 때도 같은 방식으로 끝낸다.
+  event.preventDefault();
+  quitApp();
+});
