@@ -1,4 +1,5 @@
 // 화면 위를 돌아다니는 픽셀 강아지. 엔진(petkit.js)을 쓰지 않는 독립 스크립트다.
+// 달리기는 점점 빨라지고, 빨리 달리다 반대로 틀면 앞발로 버티며 조금 미끄러진 뒤 돌아선다.
 // 주인(커서)에게 달려와 꼬리 흔들기, 냄새 맡으며 걷기, 땅 파기, 짖기, 배 보이기, 뼈다귀 씹고 묻기, 공 물어오기.
 // 공 놀이: 강아지를 누르면 공을 물고 와 커서 근처에 내려놓는다. 공을 누르면 던져지고, 물어온 뒤 커서를 따라와 내려놓는다.
 // window.__pets.dog(show, hide, toggle)로 켜고 끈다. 데스크톱은 트레이 메뉴, 웹페이지는 web.js가 부른다. 켜짐 여부와 위치는 localStorage에 남는다.
@@ -122,6 +123,26 @@
       "...obbooddo.oddobbo.......",
       "...owwoocco.occowwo.......",
       "....oo..oo...oo.oo........",
+    ],
+    // 달리다 반대로 틀 때 앞다리로 버티며 미끄러지는 그림
+    skid: [
+      "..........................",
+      "..................oooo....",
+      "...............ooohhhhooo.",
+      "....o.........ossbbbbbbsso",
+      "...owo........ssskebbkesss",
+      "..obo.........ssseebbeesss",
+      "..obo.........ssbbwnnwbbss",
+      "..oboooooooooossbwwoowwbss",
+      "...obhhsssssshooobwwwwbooo",
+      "...obbbbssssbbbbboooooo...",
+      "...obbbbbbbbbbbbrrrrrr....",
+      "...obbbbbbbbbwwwwwbg......",
+      "....oddddddddwwwwwo.......",
+      "...obbddddo.oddoobbo......",
+      "...obbbddo...oddoobbo.....",
+      "...owwcco.....occoowwo....",
+      "....oooo.......oo..oo.....",
     ],
     walk1: [
       "..................oooo....",
@@ -629,7 +650,7 @@
     dig: [19.5, 13],
   };
   const mouthGroup = (frame) => {
-    if (frame.indexOf("walk") === 0) return "walk";
+    if (frame.indexOf("walk") === 0 || frame === "skid") return "walk";
     if (frame.indexOf("run") === 0) return "run";
     if (frame.indexOf("lie") === 0 || frame === "chew") return "lie";
     if (frame.indexOf("sniff") === 0) return "sniff";
@@ -799,6 +820,13 @@
     run: { speed: 170, frameMs: 80, cycle: RUN_CYCLE, dustMs: 170 },
     dash: { speed: 250, frameMs: 62, cycle: RUN_CYCLE, dustMs: 70 },
   };
+  // 달리기(run, dash)는 최고 속도를 바로 내지 않고 가속한다(px/s²).
+  // 달리던 방향의 반대쪽으로 틀거나 멈추려 할 때는 RUN_BRAKE로 감속하므로, 빨리 달리던 중이면 조금 미끄러진 뒤에 돌아선다.
+  // 몸이 보는 방향은 목표가 아니라 실제로 움직이는 방향을 따른다.
+  const RUN_ACCEL = { run: 300, dash: 420 };
+  const RUN_BRAKE = 560;
+  const SKID_SPEED = 50;
+  const SKID_LEAN_DEG = 7;
 
   let root = null;
   let canvas = null;
@@ -833,6 +861,9 @@
   let shownPointer = "";
   let ball = null;
   let bone = null;
+  let vx = 0;
+  let vy = 0;
+  let runPhase = 0;
 
   const bounds = () => ({
     minX: EDGE,
@@ -1162,7 +1193,9 @@
     // 그림은 오른쪽을 보고 있다. 왼쪽으로 갈 때는 캔버스만 뒤집어 말풍선 글자는 그대로 둔다.
     const flip = dir < 0 && !hanging ? "scaleX(-1)" : "";
     const swing = hanging && drag ? `rotate(${drag.angle.toFixed(1)}deg)` : "";
-    const transform = `${swing} ${flip}`.trim();
+    // 위쪽 가운데를 축으로 돌려 발이 앞으로 나가게 한다(몸을 뒤로 젖혀 버티는 모양).
+    const lean = frame === "skid" ? `rotate(${-SKID_LEAN_DEG * dir}deg)` : "";
+    const transform = `${swing} ${lean} ${flip}`.replace(/\s+/g, " ").trim();
     if (transform !== shownTransform) {
       canvas.style.transform = transform;
       shownTransform = transform;
@@ -1224,6 +1257,10 @@
     const panting = now < pantUntil;
     let frame = "sit";
     let hop = 0;
+    if (mode !== "move") {
+      vx = 0;
+      vy = 0;
+    }
 
     if (ball && ball.state === "flying") {
       const g = ballGround(now);
@@ -1254,7 +1291,15 @@
       const dx = tx - x;
       const dy = ty - y;
       const dist = Math.hypot(dx, dy);
-      if (dist < 3) {
+      const physical = !!RUN_ACCEL[gait] && !reducedMotion;
+      if (!physical) {
+        vx = 0;
+        vy = 0;
+      }
+      // 빠르게 달리는 중에 목표를 스쳐 지나가면 바로 서지 않고 미끄러졌다가 돌아온다.
+      if (dist < 3 && (!physical || Math.hypot(vx, vy) < SKID_SPEED)) {
+        vx = 0;
+        vy = 0;
         if (plan === "ball" && ball) {
           if (ball.state === "ground") {
             pickUp(ball);
@@ -1276,6 +1321,39 @@
           }
         } else {
           arrive();
+        }
+      } else if (physical) {
+        // 목표 가까이에서는 RUN_BRAKE의 60%로 서서히 멈출 수 있는 속도까지만 낸다.
+        const want = Math.min(spec.speed, Math.sqrt(2 * RUN_BRAKE * 0.6 * dist));
+        const wx = (dx / Math.max(dist, 0.001)) * want;
+        const wy = (dy / Math.max(dist, 0.001)) * want;
+        const speed = Math.hypot(vx, vy);
+        const braking = vx * wx + vy * wy < 0 || want < speed;
+        const rate = (braking ? RUN_BRAKE : RUN_ACCEL[gait]) * dt;
+        let ex = wx - vx;
+        let ey = wy - vy;
+        const err = Math.hypot(ex, ey);
+        if (err > rate) {
+          ex *= rate / err;
+          ey *= rate / err;
+        }
+        vx += ex;
+        vy += ey;
+        x += vx * dt;
+        y += vy * dt;
+        clamp();
+        const speedNow = Math.hypot(vx, vy);
+        if (Math.abs(vx) > 12) dir = vx > 0 ? 1 : -1;
+        const skidding = vx * wx < 0 && Math.abs(vx) > SKID_SPEED;
+        // 느릴 때는 걷는 그림, 빠를 때는 달리는 그림. 다리 움직임 빠르기를 실제 속도에 맞춘다.
+        const cyc = speedNow < 75 ? GAITS.walk : spec;
+        runPhase += ((dt * 1000) / cyc.frameMs) * Math.max(0.35, Math.min(1.2, speedNow / cyc.speed));
+        if (skidding) {
+          frame = "skid";
+          kickDust(now, "#e6d6bb", true);
+        } else {
+          frame = cyc.cycle[Math.floor(runPhase) % cyc.cycle.length];
+          if (cyc === spec) kickDust(now, "#e6d6bb", false);
         }
       } else {
         const move = Math.min(dist, spec.speed * dt);
