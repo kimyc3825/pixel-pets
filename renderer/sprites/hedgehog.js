@@ -18,6 +18,40 @@ window.PET_SPRITES.hedgehog = {
   "m": "#6b4a2a",
   "u": "#d98a97"
  },
+ "variants": [
+  {
+   "name": "갈색 고슴도치",
+   "weight": 4
+  },
+  {
+   "name": "흰 고슴도치",
+   "weight": 1.5,
+   "palette": {
+    "s": "#d8cfc6",
+    "l": "#f6f1ea",
+    "f": "#fff6ea",
+    "e": "#b22a3a"
+   }
+  },
+  {
+   "name": "초콜릿 고슴도치",
+   "weight": 1.5,
+   "palette": {
+    "s": "#4a3226",
+    "l": "#7a5a44",
+    "f": "#c9a888"
+   }
+  },
+  {
+   "name": "소금후추 고슴도치",
+   "weight": 1.5,
+   "palette": {
+    "s": "#3a3a3e",
+    "l": "#c9c9cc",
+    "f": "#efe6d8"
+   }
+  }
+ ],
  "frames": {
   "walk0": [
    "....................",

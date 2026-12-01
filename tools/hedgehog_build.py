@@ -28,6 +28,15 @@ PALETTE = {
     "u": "#d98a97",
 }
 
+# 색 변형. 켤 때마다 하나를 무게(weight) 비율로 골라 palette의 글자 색만 바꾼다(renderer/variants.js).
+VARIANTS = [
+    {"name": "갈색 고슴도치", "weight": 4},
+    {"name": "흰 고슴도치", "weight": 1.5, "palette": {
+        "s": "#d8cfc6", "l": "#f6f1ea", "f": "#fff6ea", "e": "#b22a3a"}},
+    {"name": "초콜릿 고슴도치", "weight": 1.5, "palette": {"s": "#4a3226", "l": "#7a5a44", "f": "#c9a888"}},
+    {"name": "소금후추 고슴도치", "weight": 1.5, "palette": {"s": "#3a3a3e", "l": "#c9c9cc", "f": "#efe6d8"}},
+]
+
 
 def spines(g, cx, cy, rx, ry, top_only=True, extra=0):
     ellipse(g, cx, cy, rx, ry, "s")
@@ -175,6 +184,6 @@ if __name__ == "__main__":
     check(HANG, HW, HH, PALETTE, "hedgehog.hang")
     here = os.path.dirname(os.path.abspath(__file__))
     write_js(os.path.join(here, "..", "renderer", "sprites", "hedgehog.js"), "hedgehog", {
-        "W": W, "H": H, "palette": PALETTE, "frames": FRAMES, "hang": HANG,
+        "W": W, "H": H, "palette": PALETTE, "variants": VARIANTS, "frames": FRAMES, "hang": HANG,
         "hangAnchorRow": HANG_ANCHOR_ROW, "items": ITEMS, "back": BACK, "mouth": MOUTH,
     })

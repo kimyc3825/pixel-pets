@@ -28,6 +28,17 @@ PALETTE = {
     "c": "#5c3d22",
 }
 
+# 색 변형. 켤 때마다 하나를 무게(weight) 비율로 골라 palette의 글자 색만 바꾼다(renderer/variants.js).
+VARIANTS = [
+    {"name": "갈색 다람쥐", "weight": 4},
+    {"name": "붉은 다람쥐", "weight": 1.5, "palette": {
+        "b": "#c4512a", "h": "#e0794a", "t": "#a53f1f", "u": "#d66a3a", "s": "#6b2a14"}},
+    {"name": "회색 다람쥐", "weight": 1.5, "palette": {
+        "b": "#8d8f96", "h": "#b5b7bd", "t": "#6e7078", "u": "#a3a5ac", "s": "#4a4b52", "w": "#f2f2f2"}},
+    {"name": "청설모", "weight": 1.5, "palette": {
+        "b": "#4a3f3a", "h": "#6b5d55", "t": "#3a302c", "u": "#5a4c45", "s": "#2a221f", "w": "#ece4d8"}},
+]
+
 
 def head(g, cx, cy, eye="open", cheeks=False):
     ellipse(g, cx, cy, 2.9, 2.5, "b")
@@ -289,6 +300,6 @@ if __name__ == "__main__":
     out = os.path.join(here, "..", "renderer", "sprites", "squirrel.js")
     os.makedirs(os.path.dirname(out), exist_ok=True)
     write_js(out, "squirrel", {
-        "W": W, "H": H, "palette": PALETTE, "frames": FRAMES, "hang": HANG,
+        "W": W, "H": H, "palette": PALETTE, "variants": VARIANTS, "frames": FRAMES, "hang": HANG,
         "hangAnchorRow": HANG_ANCHOR_ROW, "items": ITEMS, "mouth": MOUTH,
     })

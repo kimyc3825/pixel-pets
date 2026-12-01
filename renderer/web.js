@@ -78,7 +78,12 @@
     if (pets()[key]) pets()[key].hide();
   };
   const api = {
-    list: () => keys().map((key) => ({ key, label: pets()[key].label, on: isOn(key) })),
+    // variant: 켜져 있을 때 지금 나온 모습(품종, 털색) 이름. 꺼져 있으면 빈 문자열.
+    list: () =>
+      keys().map((key) => {
+        const pet = pets()[key];
+        return { key, label: pet.label, on: isOn(key), variant: isOn(key) && pet.variant ? pet.variant() : "" };
+      }),
     isOn,
     show,
     hide,
@@ -106,9 +111,10 @@
       box.addEventListener("change", () => {
         if (box.checked) show(pet.key);
         else hide(pet.key);
+        fillMenu();
       });
       row.appendChild(box);
-      row.appendChild(document.createTextNode(pet.label));
+      row.appendChild(document.createTextNode(pet.variant ? `${pet.label} · ${pet.variant}` : pet.label));
       menu.appendChild(row);
     });
     menu.appendChild(document.createElement("hr"));

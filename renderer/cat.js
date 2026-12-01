@@ -3,7 +3,7 @@
 // window.__pets.cat(show, hide, toggle)로 켜고 끈다. 데스크톱은 트레이 메뉴, 웹페이지는 web.js가 부른다. 켜짐 여부와 위치는 localStorage에 남는다.
 // 클릭: 그림이 칠해진 칸 위에서만 클릭을 받고 나머지는 아래(웹페이지, 데스크톱에서는 바탕화면)로 통과한다.
 // 드래그하면 목덜미를 잡혀 축 늘어진 채 매달려 따라오고, 손을 빨리 움직이면 몸이 흔들린다.
-// 그림은 아래 FRAMES·HANG의 글자 지도이고 글자마다 PALETTE 색 하나에 대응한다('.'은 투명).
+// 켤 때마다 털색(COATS)과 몸 형태(보통, 먼치킨, 아기 고양이)를 골라 바꾼다. 그림은 아래 BASE_FRAMES·BASE_HANG의 글자 지도이고 글자마다 PALETTE 색 하나에 대응한다('.'은 투명).
 (() => {
   if (window.__pixelPetCat) {
     return;
@@ -13,15 +13,16 @@
   // 페이지가 스크립트보다 먼저 window.PIXEL_PETS = { topGap, storagePrefix }를 정하면 그 값을 쓴다.
   const CFG = window.PIXEL_PETS || {};
   const STORAGE_KEY = (CFG.storagePrefix || "pixel_pets_") + "cat_v1";
-  const W = 26;
-  const H = 17;
-  const SCALE = 3;
+  // W·H·SCALE는 털색·몸 형태(아래 VARIANTS)에 따라 켤 때마다 바뀐다. 기본 그림은 26×17칸, 한 칸 3px다.
+  let W = 26;
+  let H = 17;
+  let SCALE = 3;
   const EDGE = 8;
   const TOP_GAP = typeof CFG.topGap === "number" ? CFG.topGap : 8;
 
   // o 윤곽선, b 털, h 밝은 털, s 줄무늬, d 그늘, w 흰 털, c 흰 털 그늘, e 눈, k 눈 반짝임, p 귀 안쪽과 입, n 코
   // 드래그할 때 목덜미를 잡혀 매달린 그림. 잡는 곳(목덜미)은 그림 가운데 위쪽 HANG_ANCHOR_ROW 칸이다.
-  const HANG = {
+  const BASE_HANG = {
     hang0: [
       "....oo....oo....",
       "...opbo..obpo...",
@@ -82,9 +83,9 @@
     ],
   };
   const HANG_ANCHOR_ROW = 1;
-  const HANG_ANCHOR_Y = (HANG_ANCHOR_ROW + 0.5) * SCALE;
+  let HANG_ANCHOR_Y = (HANG_ANCHOR_ROW + 0.5) * SCALE;
 
-  const PALETTE = {
+  const BASE_PALETTE = {
     o: "#2a1a12",
     b: "#f4a63c",
     h: "#ffc96b",
@@ -98,7 +99,7 @@
     n: "#e8697f",
   };
 
-  const FRAMES = {
+  const BASE_FRAMES = {
     walk0: [
       "..........................",
       "..........................",
@@ -481,7 +482,102 @@
     ],
   };
 
-  const ALL_FRAMES = Object.assign({}, FRAMES, HANG);
+
+  // 털색과 몸 형태를 따로 골라 합친다. palette는 BASE_PALETTE에서 바꿀 글자만.
+  const COATS = [
+    { name: "치즈 태비", weight: 3 },
+    {
+      name: "고등어 태비",
+      weight: 3,
+      palette: { b: "#9a8f7e", h: "#bcb2a2", s: "#3f3a33", d: "#6e6558", w: "#f1ece3", c: "#d4cdc1" },
+    },
+    {
+      name: "턱시도",
+      weight: 2,
+      palette: { b: "#2b2a2e", h: "#3e3c43", s: "#2b2a2e", d: "#1e1d21", w: "#fafafa", c: "#dcdcdc", e: "#c8d84a" },
+    },
+    {
+      name: "올블랙",
+      weight: 1.5,
+      palette: {
+        o: "#141316",
+        b: "#2b2a2e",
+        h: "#3e3c43",
+        s: "#2b2a2e",
+        d: "#1e1d21",
+        w: "#3e3c43",
+        c: "#323036",
+        e: "#e0c64a",
+        p: "#a86a7a",
+      },
+    },
+    {
+      name: "러시안 블루",
+      weight: 1.5,
+      palette: { b: "#7d8a9c", h: "#9aa6b6", s: "#74808f", d: "#5e6a7a", w: "#b6c0cc", c: "#9aa5b2", e: "#4fae55" },
+    },
+    {
+      name: "흰 고양이",
+      weight: 1.5,
+      palette: { o: "#5a4f4a", b: "#f6f3ee", h: "#ffffff", s: "#e6e0d6", d: "#d6cfc4", w: "#ffffff", c: "#e8e2d8", e: "#4a8fd8" },
+    },
+    {
+      name: "크림 태비",
+      weight: 1.5,
+      palette: { b: "#f2d2a0", h: "#fbe4bf", s: "#ddb27a", d: "#c9985e" },
+    },
+  ];
+  const BODIES = [
+    { label: (coat) => coat, weight: 7 },
+    { label: (coat) => `${coat} 먼치킨`, weight: 1.5, shortLegs: 2 },
+    { label: (coat) => `아기 ${coat}`, weight: 1.5, scale: 2 },
+  ];
+  const VARIANTS = [];
+  COATS.forEach((coat) => {
+    BODIES.forEach((body) => {
+      VARIANTS.push({
+        name: body.label(coat.name),
+        weight: coat.weight * body.weight,
+        palette: coat.palette,
+        shortLegs: body.shortLegs,
+        scale: body.scale,
+      });
+    });
+  });
+  // 발 바로 위를 지워 다리를 줄이는 그림(서 있거나 앉은 그림). 나머지(잠자는 그림)는 맨 위 빈 행을 지운다.
+  const RESHAPE = {
+    stretch: () => false,
+    legs: (name) => /^(walk|run|sit|blink|happy|yawn|stretch|crouch)/.test(name),
+    colRange: [7, 13],
+    keepRows: 2,
+  };
+
+  let variant = VARIANTS[0];
+  let PALETTE = BASE_PALETTE;
+  let FRAMES = BASE_FRAMES;
+  let HANG = BASE_HANG;
+  let ALL_FRAMES = Object.assign({}, FRAMES, HANG);
+  // 고양이 머리(눈) 위치(px). 그림이 오른쪽을 볼 때 기준이고, 왼쪽을 보면 캔버스를 뒤집으므로 좌우를 바꿔 계산한다.
+  let HEAD_X = 21 * SCALE;
+  let HEAD_Y = 9 * SCALE;
+
+  const applyVariant = (v) => {
+    const V = window.PixelPetVariants;
+    variant = v;
+    PALETTE = Object.assign({}, BASE_PALETTE, v.palette || {});
+    FRAMES = V ? V.reshape(BASE_FRAMES, v, RESHAPE) : BASE_FRAMES;
+    HANG = V ? V.reshapeHang(BASE_HANG, v) : BASE_HANG;
+    ALL_FRAMES = Object.assign({}, FRAMES, HANG);
+    W = FRAMES.walk0[0].length;
+    H = FRAMES.walk0.length;
+    SCALE = v.scale || 3;
+    HANG_ANCHOR_Y = (HANG_ANCHOR_ROW + 0.5) * SCALE;
+    HEAD_X = 21 * SCALE;
+    HEAD_Y = 9 * SCALE;
+    Object.keys(sprites).forEach((name) => delete sprites[name]);
+  };
+  window.__petArt = window.__petArt || {};
+  window.__petArt.cat = { BASE_FRAMES, BASE_HANG, BASE_PALETTE, VARIANTS, RESHAPE };
 
   const style = document.createElement("style");
   style.textContent = `
@@ -490,8 +586,6 @@
   left: 0;
   top: 0;
   z-index: 5500;
-  width: ${W * SCALE}px;
-  height: ${H * SCALE}px;
   pointer-events: none;
   transition: opacity 0.6s;
   will-change: transform;
@@ -505,7 +599,6 @@
   pointer-events: none;
   cursor: grab;
   touch-action: none;
-  transform-origin: 50% ${HANG_ANCHOR_Y}px;
 }
 .pixel-pet-cat-bubble {
   position: absolute;
@@ -675,9 +768,6 @@
     setMode("alert", 380);
   };
 
-  // 고양이 머리(눈) 위치. 그림이 오른쪽을 볼 때 기준이고, 왼쪽을 보면 캔버스를 뒤집으므로 좌우를 바꿔 계산한다.
-  const HEAD_X = 63;
-  const HEAD_Y = 27;
   const faceMouse = () => {
     if (mouse) dir = mouse.x >= x + (W * SCALE) / 2 ? 1 : -1;
   };
@@ -775,9 +865,9 @@
     nextDust = now + spec.dustMs;
     const dust = document.createElement("div");
     dust.className = "pixel-pet-cat-dust";
-    const backX = dir > 0 ? x + 10 : x + W * SCALE - 16;
+    const backX = dir > 0 ? x + 3 * SCALE : x + (W - 5) * SCALE;
     dust.style.setProperty("--dust-x", `${Math.round(backX + rand(-4, 4))}px`);
-    dust.style.setProperty("--dust-y", `${Math.round(y + H * SCALE - 8 + rand(-3, 2))}px`);
+    dust.style.setProperty("--dust-y", `${Math.round(y + (H - 3) * SCALE + rand(-3, 2))}px`);
     dust.style.setProperty("--dust-dx", `${dir > 0 ? -10 : 10}px`);
     document.body.appendChild(dust);
     window.setTimeout(() => dust.remove(), 600);
@@ -947,13 +1037,17 @@
 
   const spawn = (state, fromRect) => {
     if (root) return;
-    if (!sprites.sit) buildSprites();
+    applyVariant(window.PixelPetVariants ? window.PixelPetVariants.choose("cat", VARIANTS, state.variant) : VARIANTS[0]);
+    buildSprites();
     root = document.createElement("div");
     root.className = "pixel-pet-cat";
+    root.style.width = `${W * SCALE}px`;
+    root.style.height = `${H * SCALE}px`;
     root.setAttribute("aria-hidden", "true");
     canvas = document.createElement("canvas");
     canvas.width = W;
     canvas.height = H;
+    canvas.style.transformOrigin = `50% ${HANG_ANCHOR_Y}px`;
     ctx = canvas.getContext("2d");
     canvas.addEventListener("pointerdown", onDown);
     canvas.addEventListener("pointermove", onMove);
@@ -1018,7 +1112,7 @@
 
   const saveState = () => {
     if (root && mode !== "leave") {
-      writeState({ on: true, x: Math.round(x), y: Math.round(y), dir });
+      writeState({ on: true, x: Math.round(x), y: Math.round(y), dir, variant: variant.name });
     }
   };
 
@@ -1139,6 +1233,7 @@
     window.__pets = window.__pets || {};
     window.__pets.cat = {
       label: "고양이",
+      variant: () => (root ? variant.name : ""),
       isOn: () => !!root && mode !== "leave",
       hasState: () => readState().on !== undefined,
       show: (fromRect) => {

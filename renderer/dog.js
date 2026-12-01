@@ -5,7 +5,7 @@
 // window.__pets.dog(show, hide, toggle)로 켜고 끈다. 데스크톱은 트레이 메뉴, 웹페이지는 web.js가 부른다. 켜짐 여부와 위치는 localStorage에 남는다.
 // 클릭: 그림이 칠해진 칸과 바닥의 공 위에서만 클릭을 받고 나머지는 아래(웹페이지, 데스크톱에서는 바탕화면)로 통과한다.
 // 드래그하면 꼬리를 잡혀 거꾸로 데롱데롱 매달린 채 네 발을 허우적댄다.
-// 그림은 아래 FRAMES·ITEMS·HANG의 글자 지도이고 글자마다 PALETTE 색 하나에 대응한다('.'은 투명).
+// 켤 때마다 품종(VARIANTS: 비글, 닥스훈트, 치와와 등)을 하나 골라 색과 몸 크기를 바꾼다. 그림은 아래 BASE_FRAMES·ITEMS·BASE_HANG의 글자 지도이고 글자마다 PALETTE 색 하나에 대응한다('.'은 투명).
 (() => {
   if (window.__pixelPetDog) {
     return;
@@ -15,14 +15,15 @@
   // 페이지가 스크립트보다 먼저 window.PIXEL_PETS = { topGap, storagePrefix }를 정하면 그 값을 쓴다.
   const CFG = window.PIXEL_PETS || {};
   const STORAGE_KEY = (CFG.storagePrefix || "pixel_pets_") + "dog_v1";
-  const W = 26;
-  const H = 17;
-  const SCALE = 3;
+  // W·H·SCALE는 품종(아래 VARIANTS)에 따라 켤 때마다 바뀐다. 기본 그림은 26×17칸, 한 칸 3px다.
+  let W = 26;
+  let H = 17;
+  let SCALE = 3;
   const EDGE = 8;
   const TOP_GAP = typeof CFG.topGap === "number" ? CFG.topGap : 8;
 
   // 드래그할 때 꼬리를 잡혀 거꾸로 매달린 그림. 잡는 곳(꼬리 끝)은 그림 가운데 맨 위 HANG_ANCHOR_ROW 칸이다.
-  const HANG = {
+  const BASE_HANG = {
     hang0: [
       ".......owwo.......",
       ".......obbo.......",
@@ -83,11 +84,11 @@
     ],
   };
   const HANG_ANCHOR_ROW = 0;
-  const HANG_ANCHOR_Y = (HANG_ANCHOR_ROW + 0.5) * SCALE;
+  let HANG_ANCHOR_Y = (HANG_ANCHOR_ROW + 0.5) * SCALE;
 
   // o 윤곽선, b 털, h 밝은 털, s 진한 갈색(귀, 등 무늬), d 그늘, w 흰 털, c 흰 털 그늘,
   // e 눈, k 눈 반짝임, n 코, t 혀, r 목줄, g 이름표, y 테니스공
-  const PALETTE = {
+  const BASE_PALETTE = {
     o: "#2b1d14",
     b: "#c98a4b",
     h: "#e0a868",
@@ -104,7 +105,7 @@
     y: "#c8e04a",
   };
 
-  const FRAMES = {
+  const BASE_FRAMES = {
     walk0: [
       "..........................",
       "..................oooo....",
@@ -641,7 +642,7 @@
   };
 
   // 프레임별 입 위치(그림 칸 단위, 오른쪽을 볼 때). 공과 뼈다귀를 물 때 이 자리에 그린다.
-  const MOUTH = {
+  const BASE_MOUTH = {
     walk: [19.5, 8],
     run: [19.5, 8],
     sit: [14.5, 7],
@@ -684,7 +685,90 @@
     ".pixel-pet-menu",
   ].join(",");
 
-  const ALL_FRAMES = Object.assign({}, FRAMES, HANG);
+
+  // 품종. palette는 BASE_PALETTE에서 바꿀 글자만, scale은 한 칸 크기(px), longBody·shortLegs는 몸통 늘이기·다리 줄이기(칸).
+  // 귀 모양은 모두 기본(늘어진 귀)이라 귀가 늘어진 품종 위주로 골랐다.
+  const VARIANTS = [
+    { name: "비글", weight: 3 },
+    {
+      name: "골든 리트리버",
+      weight: 2,
+      palette: { b: "#e0a24a", h: "#f2c072", s: "#c98a36", d: "#b07a30", w: "#f6dcae", c: "#e0c08a" },
+    },
+    {
+      name: "검은 래브라도",
+      weight: 1.5,
+      palette: { b: "#2e2b31", h: "#45414a", s: "#2e2b31", d: "#201e23", w: "#4d4852", c: "#3a363f", e: "#8a5426" },
+    },
+    {
+      name: "닥스훈트",
+      weight: 2,
+      longBody: 5,
+      shortLegs: 2,
+      palette: { b: "#b5562a", h: "#d07a44", s: "#94431f", d: "#7e3a1a", w: "#c9764a", c: "#a85c34" },
+    },
+    {
+      name: "웰시코기",
+      weight: 1.5,
+      longBody: 2,
+      shortLegs: 2,
+      palette: { b: "#e0913c", h: "#f2b066", s: "#c97a2a", d: "#b06a24", w: "#fbf3e6", c: "#e6d6c0" },
+    },
+    {
+      name: "치와와",
+      weight: 1.5,
+      scale: 2,
+      palette: { b: "#e8c48e", h: "#f6dcb0", s: "#d9a868", d: "#c49256", w: "#fbf0dc", c: "#e8d6b4" },
+    },
+    {
+      name: "말티즈",
+      weight: 1.5,
+      scale: 2,
+      palette: { o: "#5a4f4a", b: "#fbf8f2", h: "#ffffff", s: "#efe5d5", d: "#e2d8c8", w: "#ffffff", c: "#ece4d8" },
+    },
+    {
+      name: "로트와일러",
+      weight: 1,
+      palette: { b: "#26232a", h: "#3a3640", s: "#26232a", d: "#1b191e", w: "#b5652e", c: "#8e4c22" },
+    },
+  ];
+  // 몸통을 늘이는 그림(몸이 가로로 누운 그림)과, 발 바로 위를 지워 다리를 줄이는 그림(서 있거나 앉은 그림).
+  const STRETCH = /^(walk|run|skid|sniff|dig|lie|chew|sleep|roll)/;
+  const LEGS = /^(walk|run|skid|sit|pant|blink|bark|happy)/;
+  const RESHAPE = { stretch: (name) => STRETCH.test(name), legs: (name) => LEGS.test(name), colRange: [7, 13], keepRows: 2 };
+
+  let variant = VARIANTS[0];
+  let PALETTE = BASE_PALETTE;
+  let FRAMES = BASE_FRAMES;
+  let HANG = BASE_HANG;
+  let MOUTH = BASE_MOUTH;
+  let ALL_FRAMES = Object.assign({}, FRAMES, HANG);
+
+  const applyVariant = (v) => {
+    const V = window.PixelPetVariants;
+    variant = v;
+    PALETTE = Object.assign({}, BASE_PALETTE, v.palette || {});
+    FRAMES = V ? V.reshape(BASE_FRAMES, v, RESHAPE) : BASE_FRAMES;
+    HANG = V ? V.reshapeHang(BASE_HANG, v) : BASE_HANG;
+    ALL_FRAMES = Object.assign({}, FRAMES, HANG);
+    W = FRAMES.walk0[0].length;
+    H = FRAMES.walk0.length;
+    SCALE = v.scale || 3;
+    HANG_ANCHOR_Y = (HANG_ANCHOR_ROW + 0.5) * SCALE;
+    // 몸통을 늘이면 머리가 오른쪽으로, 머리를 땅에 댄 그림은 다리를 줄인 만큼 위로 옮겨진다.
+    const n = v.longBody || 0;
+    const k = v.shortLegs || 0;
+    MOUTH = {};
+    Object.keys(BASE_MOUTH).forEach((group) => {
+      const [mx, my] = BASE_MOUTH[group];
+      const raised = group === "lie" || group === "sniff" || group === "dig";
+      MOUTH[group] = [mx + n, raised ? my - k : my];
+    });
+    Object.keys(sprites).forEach((name) => delete sprites[name]);
+  };
+  // 점검 도구(tools/preview_variants.js)가 그림을 꺼내 볼 수 있게 둔다.
+  window.__petArt = window.__petArt || {};
+  window.__petArt.dog = { BASE_FRAMES, BASE_HANG, BASE_PALETTE, VARIANTS, RESHAPE };
 
   const style = document.createElement("style");
   style.textContent = `
@@ -693,8 +777,6 @@
   left: 0;
   top: 0;
   z-index: 5500;
-  width: ${W * SCALE}px;
-  height: ${H * SCALE}px;
   pointer-events: none;
   transition: opacity 0.6s;
   will-change: transform;
@@ -708,7 +790,6 @@
   pointer-events: none;
   cursor: grab;
   touch-action: none;
-  transform-origin: 50% ${HANG_ANCHOR_Y}px;
 }
 .pixel-pet-dog-item canvas {
   display: block;
@@ -1079,9 +1160,10 @@
     const dust = document.createElement("div");
     dust.className = "pixel-pet-dog-dust";
     dust.style.background = color;
-    const px = fromFront ? (dir > 0 ? x + 54 : x + W * SCALE - 60) : dir > 0 ? x + 10 : x + W * SCALE - 16;
+    // 앞발은 그림 오른쪽 끝에서 7~8칸 안쪽, 뒷발은 왼쪽 끝에서 3~5칸 안쪽이다.
+    const px = fromFront ? (dir > 0 ? x + (W - 8) * SCALE : x + 6 * SCALE) : dir > 0 ? x + 3 * SCALE : x + (W - 5) * SCALE;
     dust.style.setProperty("--dust-x", `${Math.round(px + rand(-4, 4))}px`);
-    dust.style.setProperty("--dust-y", `${Math.round(y + H * SCALE - 8 + rand(-3, 2))}px`);
+    dust.style.setProperty("--dust-y", `${Math.round(y + (H - 3) * SCALE + rand(-3, 2))}px`);
     dust.style.setProperty("--dust-dx", `${(fromFront ? -16 : -10) * dir + rand(-4, 4)}px`);
     dust.style.setProperty("--dust-dy", `${fromFront ? -14 - rand(0, 8) : -8}px`);
     document.body.appendChild(dust);
@@ -1496,13 +1578,17 @@
 
   const spawn = (state, fromRect) => {
     if (root) return;
-    if (!sprites.sit) buildSprites();
+    applyVariant(window.PixelPetVariants ? window.PixelPetVariants.choose("dog", VARIANTS, state.variant) : VARIANTS[0]);
+    buildSprites();
     root = document.createElement("div");
     root.className = "pixel-pet-dog";
+    root.style.width = `${W * SCALE}px`;
+    root.style.height = `${H * SCALE}px`;
     root.setAttribute("aria-hidden", "true");
     canvas = document.createElement("canvas");
     canvas.width = W;
     canvas.height = H;
+    canvas.style.transformOrigin = `50% ${HANG_ANCHOR_Y}px`;
     ctx = canvas.getContext("2d");
     canvas.addEventListener("pointerdown", onDown);
     canvas.addEventListener("pointermove", onMove);
@@ -1575,7 +1661,7 @@
 
   const saveState = () => {
     if (root && mode !== "leave") {
-      writeState({ on: true, x: Math.round(x), y: Math.round(y), dir });
+      writeState({ on: true, x: Math.round(x), y: Math.round(y), dir, variant: variant.name });
     }
   };
 
@@ -1705,6 +1791,7 @@
     window.__pets = window.__pets || {};
     window.__pets.dog = {
       label: "강아지",
+      variant: () => (root ? variant.name : ""),
       isOn: () => !!root && mode !== "leave",
       hasState: () => readState().on !== undefined,
       show: (fromRect) => {

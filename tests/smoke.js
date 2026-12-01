@@ -189,7 +189,68 @@ const makeWorld = (extraWindow) => {
   check(ys.length > 0 && ys.every((y) => y >= 300), `웹: topGap(300) 위로 올라가지 않는다 (가장 위 y=${Math.min.apply(null, ys).toFixed(0)})`);
 }
 
-// 2) 데스크톱 앱: renderer/index.html의 순서대로 + host.js
+// 2) 모든 모습 변형(품종, 털색): 하나씩 고정해 켜고 누르기·끌기·놓기를 섞어 돌린다
+{
+  const bundle = path.join(ROOT, "web", "pixel-pets.js");
+  const probe = makeWorld({});
+  probe.load(bundle);
+  const lists = {};
+  ALL.forEach((key) => {
+    const fromArt = probe.win.__petArt && probe.win.__petArt[key];
+    const fromSprites = probe.win.PET_SPRITES && probe.win.PET_SPRITES[key];
+    lists[key] = (fromArt ? fromArt.VARIANTS : (fromSprites && fromSprites.variants) || []).map((v) => v.name);
+  });
+  const ROOT_CLASS = { cat: "pixel-pet-cat", dog: "pixel-pet-dog" };
+  let total = 0;
+  const bad = [];
+  ALL.forEach((key) => {
+    lists[key].forEach((name) => {
+      total += 1;
+      const w = makeWorld({ PIXEL_PETS: { storagePrefix: "v_", variants: { [key]: name } } });
+      try {
+        w.load(bundle);
+        w.ready();
+        w.win.__pets[key].show();
+        w.run(800);
+        if (w.win.__pets[key].variant() !== name) throw new Error(`고른 모습이 ${w.win.__pets[key].variant()}`);
+        const root = w.doc.body.children.filter((c) => c.className === (ROOT_CLASS[key] || "pet-root") && !c.removed).pop();
+        const cv = root.children.find((c) => c.tag === "canvas");
+        const at = () => {
+          const m = /translate\((-?\d+)px, (-?\d+)px\)/.exec(root.style.transform || "");
+          return [Number(m[1]) + parseFloat(root.style.width) / 2, Number(m[2]) + parseFloat(root.style.height) / 2];
+        };
+        const ev = (px, py) => ({ button: 0, pointerId: 1, clientX: px, clientY: py, preventDefault() {}, stopPropagation() {} });
+        for (let round = 0; round < 5; round += 1) {
+          w.run(4000);
+          let [px, py] = at();
+          cv.listeners.pointerdown(ev(px, py));
+          cv.listeners.pointerup(ev(px, py));
+          w.run(1500);
+          [px, py] = at();
+          cv.listeners.pointerdown(ev(px, py));
+          const sizes = new Set([`${cv.width}x${cv.height}`]);
+          for (let i = 1; i <= 25; i += 1) {
+            cv.listeners.pointermove(ev(px + i * 6 * (round % 2 ? -1 : 1), py - i * 3));
+            w.run(16);
+            sizes.add(`${cv.width}x${cv.height}`);
+          }
+          // 매달린 그림은 크기가 달라서, 캔버스 크기가 바뀌었으면 끌기가 시작된 것이다.
+          if (sizes.size < 2) throw new Error("끌기가 시작되지 않음");
+          cv.listeners.pointerup(ev(px + 150, py - 75));
+        }
+        w.run(8000);
+        w.win.dispatchEvent({ type: "pagehide" });
+        const saved = JSON.parse(w.store[`v_${key}_v1`] || "{}");
+        if (saved.variant !== name) throw new Error(`저장된 모습이 ${saved.variant}`);
+      } catch (e) {
+        bad.push(`${key}/${name}: ${e.message}`);
+      }
+    });
+  });
+  check(total > 40 && !bad.length, `변형: ${total}가지 모습을 하나씩 켜서 누르고 끌어도 오류가 없고 모습이 저장된다${bad.length ? "\n  " + bad.join("\n  ") : ""}`);
+}
+
+// 3) 데스크톱 앱: renderer/index.html의 순서대로 + host.js
 {
   const sent = [];
   let cmd = null;

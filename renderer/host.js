@@ -21,7 +21,12 @@
   const reportState = () => {
     const all = pets();
     if (host) {
-      host.reportState(Object.keys(all).map((key) => ({ key, label: all[key].label, on: !!all[key].isOn() })));
+      // 켜져 있으면 지금 나온 모습(품종, 털색)을 이름 옆에 붙인다.
+      const labelOf = (pet) => {
+        const v = pet.isOn() && pet.variant ? pet.variant() : "";
+        return v ? `${pet.label} · ${v}` : pet.label;
+      };
+      host.reportState(Object.keys(all).map((key) => ({ key, label: labelOf(all[key]), on: !!all[key].isOn() })));
     }
   };
 

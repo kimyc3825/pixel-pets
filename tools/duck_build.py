@@ -27,6 +27,14 @@ PALETTE = {
     "q": "#4f9fd2",
 }
 
+# 색 변형. 켤 때마다 하나를 무게(weight) 비율로 골라 palette의 글자 색만 바꾼다(renderer/variants.js).
+VARIANTS = [
+    {"name": "흰 오리", "weight": 3},
+    {"name": "청둥오리 암컷", "weight": 2, "palette": {
+        "w": "#b08a5f", "c": "#8a6a46", "y": "#e08a2a", "l": "#d9b44a", "j": "#8a6a3a"}},
+    {"name": "회색 오리", "weight": 1.5, "palette": {"w": "#a3a8b0", "c": "#7e848c"}},
+]
+
 
 def head_layer(cx, cy, eye="open", beak="closed", facing=1):
     g = grid(W, H)
@@ -253,6 +261,6 @@ if __name__ == "__main__":
     check(HANG, HW, HH, PALETTE, "duck.hang")
     here = os.path.dirname(os.path.abspath(__file__))
     write_js(os.path.join(here, "..", "renderer", "sprites", "duck.js"), "duck", {
-        "W": W, "H": H, "palette": PALETTE, "frames": FRAMES, "hang": HANG,
+        "W": W, "H": H, "palette": PALETTE, "variants": VARIANTS, "frames": FRAMES, "hang": HANG,
         "hangAnchorRow": HANG_ANCHOR_ROW, "items": ITEMS, "feet": FEET,
     })

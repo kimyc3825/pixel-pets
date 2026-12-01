@@ -22,6 +22,15 @@ PALETTE = {
     "w": "#dfeaf3",
 }
 
+# 색 변형. 켤 때마다 하나를 무게(weight) 비율로 골라 palette의 글자 색만 바꾼다(renderer/variants.js).
+VARIANTS = [
+    {"name": "청개구리", "weight": 4},
+    {"name": "갈색 개구리", "weight": 2, "palette": {"g": "#a8794a", "h": "#c99c66", "d": "#7a5230", "b": "#f3e2c0"}},
+    {"name": "파란 독개구리", "weight": 1, "palette": {"g": "#2f7fd8", "h": "#5aa8f0", "d": "#1d4f9a", "b": "#a8d4ff"}},
+    {"name": "노란 독개구리", "weight": 1, "palette": {"g": "#f2c230", "h": "#ffe066", "d": "#c9921a", "b": "#fff3b0"}},
+    {"name": "토마토개구리", "weight": 1, "palette": {"g": "#d8452f", "h": "#f07a55", "d": "#9e2a1c", "b": "#f6c1a8"}},
+]
+
 
 def eye_layer(cx, cy, state="open"):
     g = grid(W, H)
@@ -153,6 +162,6 @@ if __name__ == "__main__":
     check(ITEMS, 5, 4, PALETTE, "frog.items")
     here = os.path.dirname(os.path.abspath(__file__))
     write_js(os.path.join(here, "..", "renderer", "sprites", "frog.js"), "frog", {
-        "W": W, "H": H, "palette": PALETTE, "frames": FRAMES, "hang": HANG,
+        "W": W, "H": H, "palette": PALETTE, "variants": VARIANTS, "frames": FRAMES, "hang": HANG,
         "hangAnchorRow": HANG_ANCHOR_ROW, "items": ITEMS, "mouth": MOUTH,
     })

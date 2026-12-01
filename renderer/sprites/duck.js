@@ -17,6 +17,31 @@ window.PET_SPRITES.duck = {
   "a": "#c2e8fb",
   "q": "#4f9fd2"
  },
+ "variants": [
+  {
+   "name": "흰 오리",
+   "weight": 3
+  },
+  {
+   "name": "청둥오리 암컷",
+   "weight": 2,
+   "palette": {
+    "w": "#b08a5f",
+    "c": "#8a6a46",
+    "y": "#e08a2a",
+    "l": "#d9b44a",
+    "j": "#8a6a3a"
+   }
+  },
+  {
+   "name": "회색 오리",
+   "weight": 1.5,
+   "palette": {
+    "w": "#a3a8b0",
+    "c": "#7e848c"
+   }
+  }
+ ],
  "frames": {
   "stand": [
    "....................",

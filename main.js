@@ -3,9 +3,10 @@
 // 창은 평소 클릭을 통과시킨다(setIgnoreMouseEvents + forward). 마우스가 동물이나 공 위에 오면 화면 쪽에서
 // set-clickable을 보내 그때만 클릭을 받는다. forward 덕분에 통과 중에도 마우스 이동은 화면에 전달된다.
 // 창은 포커스를 받지 않는다(focusable: false). 동물을 눌러도 쓰던 프로그램의 입력 포커스가 그대로 남는다.
-// 켜고 끄기, 로그인할 때 자동 실행, 종료는 작업 표시줄 트레이 아이콘 메뉴로 한다.
-const { app, BrowserWindow, Tray, Menu, ipcMain, screen, nativeImage } = require("electron");
+// 켜고 끄기, 업데이트 확인, 로그인할 때 자동 실행, 종료는 작업 표시줄 트레이 아이콘 메뉴로 한다.
+const { app, BrowserWindow, Tray, Menu, ipcMain, screen, nativeImage, dialog, net } = require("electron");
 const path = require("path");
+const updater = require("./update");
 
 let win = null;
 let tray = null;
@@ -52,6 +53,13 @@ const createWindow = () => {
   win.loadFile(path.join(__dirname, "renderer", "index.html"));
   win.once("ready-to-show", () => win.showInactive());
 
+  if (process.env.PIXEL_PETS_TEST_RESTART_MS) {
+    // 점검용: 몇 초 뒤 업데이트 뒤와 같은 방식으로 다시 시작한다. 다시 뜬 앱에는 이 값이 넘어가지 않는다.
+    const ms = Number(process.env.PIXEL_PETS_TEST_RESTART_MS);
+    delete process.env.PIXEL_PETS_TEST_RESTART_MS;
+    setTimeout(() => restartApp(), ms);
+  }
+
   if (process.env.PIXEL_PETS_SNAPSHOT) {
     // 점검용: 몇 초 뒤 이 창이 그린 내용만 PNG로 저장하고 끈다(다른 프로그램 화면은 담기지 않는다).
     setTimeout(async () => {
@@ -85,6 +93,83 @@ const quitApp = () => {
       .spawn("taskkill", ["/PID", String(process.pid), "/T", "/F"], { detached: true, stdio: "ignore", windowsHide: true })
       .unref();
   }, 300);
+};
+
+// 위치를 저장하고 새 프로세스로 다시 띄운 뒤 지금 프로세스를 끝낸다(업데이트 뒤).
+// 새 프로세스가 단일 실행 잠금에 걸리지 않도록 2초 쉬었다 띄운다.
+const restartApp = () => {
+  delete process.env.PIXEL_PETS_ONLY;
+  if (process.platform === "win32") {
+    // 종료는 taskkill /T(자식 프로세스까지)라서, 다시 띄울 프로세스가 이 앱의 자식이면 같이 끝나 버린다.
+    // 그래서 바깥 PowerShell이 안쪽 PowerShell(2초 쉬고 앱을 띄움)을 따로 띄우고 바로 끝나게 한 뒤, 바깥이 끝나면 종료한다.
+    const q = (text) => `'${String(text).replace(/'/g, "''")}'`;
+    const appPath = app.getAppPath();
+    const inner = `Start-Sleep -Seconds 2; Start-Process -FilePath ${q(process.execPath)} -ArgumentList ${q(`"${appPath}"`)} -WorkingDirectory ${q(appPath)}`;
+    const encoded = Buffer.from(inner, "utf16le").toString("base64");
+    const outer = `Start-Process powershell.exe -WindowStyle Hidden -ArgumentList '-NoProfile','-EncodedCommand','${encoded}'`;
+    const child = require("child_process").spawn("powershell.exe", ["-NoProfile", "-WindowStyle", "Hidden", "-Command", outer], {
+      stdio: "ignore",
+      windowsHide: true,
+    });
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      quitApp();
+    };
+    child.on("exit", finish);
+    child.on("error", finish);
+    setTimeout(finish, 8000);
+  } else {
+    app.relaunch();
+    quitApp();
+  }
+};
+
+let checking = false;
+const checkForUpdate = async () => {
+  if (checking) return;
+  checking = true;
+  try {
+    const result = await updater.check(app.getAppPath(), (url, opts) => net.fetch(url, opts));
+    const here = result.local ? `지금 버전: ${result.local.slice(0, 7)}` : "";
+    if (result.state === "latest") {
+      await dialog.showMessageBox({ type: "info", title: "Pixel Pets", message: "최신 버전입니다.", detail: here });
+    } else if (result.state === "available") {
+      const list = result.commits.slice(0, 8).map((c) => `· ${c.title}`).join("\n");
+      const more = result.commits.length > 8 ? `\n외 ${result.commits.length - 8}개` : "";
+      const { response } = await dialog.showMessageBox({
+        type: "question",
+        title: "Pixel Pets",
+        message: `새 버전이 있습니다(변경 ${result.ahead}개).`,
+        detail: `${here}\n\n${list}${more}`,
+        buttons: ["업데이트하고 다시 시작", "나중에"],
+        defaultId: 0,
+        cancelId: 1,
+      });
+      if (response === 0) {
+        const applied = await updater.apply(app.getAppPath());
+        if (applied.ok) restartApp();
+        else await dialog.showMessageBox({ type: "warning", title: "Pixel Pets", message: "업데이트하지 못했습니다.", detail: applied.message });
+      }
+    } else if (result.state === "notGit") {
+      await dialog.showMessageBox({
+        type: "info",
+        title: "Pixel Pets",
+        message: "git으로 받은 폴더가 아니라 자동으로 업데이트할 수 없습니다.",
+        detail: `https://github.com/${updater.REPO} 에서 새로 받아 주세요.`,
+      });
+    } else {
+      await dialog.showMessageBox({
+        type: result.state === "local" ? "info" : "warning",
+        title: "Pixel Pets",
+        message: result.state === "local" ? "자동 업데이트를 하지 않았습니다." : "업데이트를 확인하지 못했습니다.",
+        detail: [result.message, here].filter(Boolean).join("\n"),
+      });
+    }
+  } finally {
+    checking = false;
+  }
 };
 
 // Windows 로그인할 때 자동 실행. npm start로 띄운 개발 실행이라 electron.exe에 앱 폴더를 인자로 넘겨 등록한다.
@@ -121,6 +206,7 @@ const buildMenu = () => {
       { label: "모두 켜기", click: () => send("all:show") },
       { label: "모두 끄기", click: () => send("all:hide") },
       { type: "separator" },
+      { label: "업데이트 확인…", click: checkForUpdate },
       ...autoStart,
       { label: "종료", click: quitApp },
     ]),

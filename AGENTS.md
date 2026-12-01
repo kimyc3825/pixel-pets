@@ -19,7 +19,8 @@
    - 처음부터 일부만 켜려면 환경변수 `PIXEL_PETS_ONLY=dog,cat`을 주고 실행한다(PowerShell: `$env:PIXEL_PETS_ONLY='dog'; npm start`).
    - 실행 명령은 터미널을 붙잡지 않도록 백그라운드로 띄운다(PowerShell: `Start-Process npm -ArgumentList start -WorkingDirectory <폴더> -WindowStyle Hidden`).
 5. 사용자에게 알려 줄 것: 트레이 아이콘 오른쪽 클릭 메뉴에서 동물별 켜고 끄기, 모두 켜기·끄기, "Windows 로그인할 때 자동 실행", 종료를 한다. 끌 때는 메뉴의 "종료"를 써야 위치가 저장된다.
-6. 업데이트: 앱을 종료한 뒤 `git pull` → `npm install` → `npm start`.
+6. 업데이트: 트레이 메뉴의 "업데이트 확인…"이 GitHub와 비교해 새 버전을 받고 다시 시작한다(git으로 받은 폴더만).
+   손으로 할 때는 앱을 종료한 뒤 `git checkout -- package-lock.json`(npm이 다시 쓴 경우) → `git pull` → `npm install` → `npm start`.
 
 ## 저장소 가져오기(다른 용도)
 
@@ -36,6 +37,7 @@
     topGap: 44,                 // 화면 위쪽에서 비울 높이(px). 고정 헤더가 있으면 그 높이. 기본 8
     storagePrefix: "mysite_",   // localStorage 키 앞부분. 키는 <prefix><동물>_v1. 기본 "pixel_pets_"
     autoShow: ["cat", "duck"],  // 처음 방문(켜고 끈 기록 없음)일 때 꺼낼 동물. "all"이면 전부. 기본 없음
+    variants: { dog: "닥스훈트" }, // 모습 고정(없으면 켤 때마다 무작위). 이름은 아래 "모습 변형" 참고
   };
 </script>
 <!-- 2) 묶음 파일 -->
@@ -51,9 +53,30 @@
 - 메뉴 색은 CSS 변수 `--pixel-pet-menu-bg`, `--pixel-pet-menu-fg`, `--pixel-pet-menu-line`으로 바꾼다.
 - 켜짐 여부와 위치는 동물마다 localStorage에 저장되어 새로고침 뒤에도 이어진다.
 - 동물은 `position: fixed`, `z-index: 5500`(소품은 5499~5500)으로 화면 전체를 돌아다닌다. 그림이 칠해진 픽셀 위에서만 클릭을 받고 나머지 클릭은 아래 페이지로 통과한다.
+- `PixelPets.list()`의 각 항목에는 지금 나온 모습 이름(`variant`, 예: "닥스훈트")도 들어 있다.
 - 동물 일부만 넣으려면: `python tools/build_web.py out/pets.js cat duck chicken`. 엔진을 쓰는 동물이 없으면 엔진도 빠진다.
 - 동작 예시: `web/demo.html`을 브라우저로 연다.
 - 다른 라이브러리는 쓰지 않는다. Chromium 95 이상에서 돌도록 문법을 맞춘다(아래 "지켜야 할 것").
+
+## 모습 변형
+
+켤 때마다 동물마다 모습을 하나 무작위로(weight 비율) 고르고, 켜져 있는 동안은 저장해 두었다가 껐다 켤 때 새로 고른다.
+
+| 동물 | 모습 |
+|---|---|
+| 고양이 | 털색(치즈 태비, 고등어 태비, 턱시도, 올블랙, 러시안 블루, 흰 고양이, 크림 태비) × 몸(보통, 먼치킨, 아기). 이름 예: "고등어 태비 먼치킨", "아기 턱시도" |
+| 강아지 | 비글, 골든 리트리버, 검은 래브라도, 닥스훈트, 웰시코기, 치와와, 말티즈, 로트와일러 |
+| 비둘기 | 회색, 흰, 갈색, 검은 비둘기 |
+| 다람쥐 | 갈색, 붉은, 회색 다람쥐, 청설모 |
+| 토끼 | 흰, 갈색, 회색, 검은 토끼 |
+| 개구리 | 청개구리, 갈색 개구리, 파란 독개구리, 노란 독개구리, 토마토개구리 |
+| 고슴도치 | 갈색, 흰, 초콜릿, 소금후추 고슴도치 |
+| 오리 | 흰 오리, 청둥오리 암컷, 회색 오리 |
+| 닭 | 갈색, 흰, 황금 닭, 오골계 |
+
+- 정의: 고양이·강아지는 `renderer/cat.js`·`dog.js`의 `VARIANTS`(고양이는 `COATS`×`BODIES`), 나머지는 `tools/<동물>_build.py`의 `VARIANTS`.
+- 변형 하나는 `{ name, weight, palette, scale, longBody, shortLegs }`. palette는 바꿀 글자 색만, scale은 한 칸 크기(px, 기본 3), longBody·shortLegs는 몸통 늘이기·다리 줄이기(칸). 그림을 바꾸는 규칙은 `renderer/variants.js`.
+- 확인: `node tools/preview_variants.js <동물> out.png [그림 이름 앞부분 ...]`이 모습마다 그림을 한 줄씩 그린 PNG를 만든다.
 
 ## 구조
 
@@ -67,7 +90,10 @@
 | `renderer/host.js`, `main.js`, `preload.js` | 데스크톱 앱 전용(트레이 메뉴, 창의 클릭 통과, 로그인할 때 자동 실행, `PIXEL_PETS_ONLY`) |
 | `web/pixel-pets.js` | 웹페이지용 묶음 파일. `tools/build_web.py`가 만든다. 직접 고치지 않는다 |
 | `tools/<동물>_build.py`, `tools/pixkit.py` | 그림 생성기(파이썬 표준 라이브러리만 씀) |
-| `tests/smoke.js` | 가짜 DOM 위에서 웹페이지와 데스크톱 두 경우를 빠르게 돌려 보는 연기 테스트 |
+| `renderer/variants.js` | 모습 변형 고르기와 그림 바꾸기(몸통 늘이기, 다리 줄이기) |
+| `update.js` | 데스크톱 앱의 업데이트 확인과 받기(GitHub compare API, `git pull --ff-only`) |
+| `tools/preview_variants.js` | 모습 변형 점검용 PNG |
+| `tests/smoke.js` | 가짜 DOM 위에서 웹페이지, 모든 모습 변형, 데스크톱 경우를 빠르게 돌려 보는 연기 테스트 |
 
 동물끼리는 `window.__pets[key] = { label, isOn, hasState, show(fromRect?), hide, toggle }`로만 바깥과 이어진다. 데스크톱의 `host.js`와 웹의 `web.js` 모두 이 등록부만 본다.
 
@@ -75,13 +101,14 @@
 
 - 행동: `renderer/<동물>.js`를 고친다.
 - 엔진 동물의 그림: `tools/<동물>_build.py`를 고치고 `python tools/<동물>_build.py`로 `renderer/sprites/<동물>.js`를 다시 만든다.
-- 고양이·강아지 그림: `renderer/cat.js`, `renderer/dog.js`의 `FRAMES`·`HANG` 글자 지도를 고친다. `tools/cat_build.py`, `dog_build.py`, `hang_build.py`는 이 글자 지도를 JSON으로 뽑아 주는 생성기다(결과를 파일에 붙여 넣는다).
+- 고양이·강아지 그림: `renderer/cat.js`, `renderer/dog.js`의 `BASE_FRAMES`·`BASE_HANG` 글자 지도를 고친다(품종 모습은 이 그림에서 자동으로 만든다). `tools/cat_build.py`, `dog_build.py`, `hang_build.py`는 이 글자 지도를 JSON으로 뽑아 주는 생성기다(결과를 파일에 붙여 넣는다).
 - 새 동물: 생성기와 행동 스크립트를 만들고 `renderer/index.html`, `tools/build_web.py`의 `KIT_PETS`, `tests/smoke.js`의 `ALL`, README의 동물 표에 더한다.
 - 무엇을 고치든 끝나면:
   1. `python tools/build_web.py`로 `web/pixel-pets.js`를 다시 만든다.
   2. `node tests/smoke.js`가 모두 통과하는지 본다.
   3. 아래 금지 문법이 없는지 검색한다.
-  4. 그림이나 움직임을 바꿨으면 `web/demo.html`이나 `npm start`로 눈으로 확인한다. 테스트는 그림과 실제 마우스 동작을 보지 못한다.
+  4. 모습 변형을 더하거나 그림을 바꿨으면 `node tools/preview_variants.js`로 모든 모습을 확인한다.
+  5. 그림이나 움직임을 바꿨으면 `web/demo.html`이나 `npm start`로 눈으로 확인한다. 테스트는 그림과 실제 마우스 동작을 보지 못한다.
 
 ## 지켜야 할 것
 

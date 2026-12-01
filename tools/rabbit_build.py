@@ -28,6 +28,17 @@ PALETTE = {
     "v": "#3f9236",
 }
 
+# 색 변형. 켤 때마다 하나를 무게(weight) 비율로 골라 palette의 글자 색만 바꾼다(renderer/variants.js).
+VARIANTS = [
+    {"name": "흰 토끼", "weight": 3},
+    {"name": "갈색 토끼", "weight": 2, "palette": {
+        "w": "#c8a27a", "c": "#a8835e", "g": "#7a5c44", "d": "#5e4534", "p": "#e8a0a8"}},
+    {"name": "회색 토끼", "weight": 2, "palette": {
+        "w": "#b9b9be", "c": "#9a9aa0", "g": "#6e6e75", "d": "#55555c"}},
+    {"name": "검은 토끼", "weight": 1, "palette": {
+        "w": "#4a4448", "c": "#3a3538", "g": "#2a2628", "d": "#201c1e", "p": "#c98894", "e": "#0d0a0b"}},
+]
+
 
 def head_layer(w, h, cx, cy, eye="open", ears="up", nose=0, chew=0):
     """머리와 귀. 따로 윤곽선을 둘러 몸 위에 붙인다."""
@@ -323,6 +334,6 @@ if __name__ == "__main__":
     out = os.path.join(here, "..", "renderer", "sprites", "rabbit.js")
     os.makedirs(os.path.dirname(out), exist_ok=True)
     write_js(out, "rabbit", {
-        "W": W, "H": H, "palette": PALETTE, "frames": FRAMES, "hang": HANG,
+        "W": W, "H": H, "palette": PALETTE, "variants": VARIANTS, "frames": FRAMES, "hang": HANG,
         "hangAnchorRow": HANG_ANCHOR_ROW, "items": ITEMS, "mouth": MOUTH,
     })

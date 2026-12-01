@@ -29,6 +29,20 @@ PALETTE = {
     "w": "#f4f5f8",
 }
 
+# 색 변형. 켤 때마다 하나를 무게(weight) 비율로 골라 palette의 글자 색만 바꾼다(renderer/variants.js).
+VARIANTS = [
+    {"name": "회색 비둘기", "weight": 5},
+    {"name": "흰 비둘기", "weight": 1.5, "palette": {
+        "g": "#eceef3", "l": "#ffffff", "d": "#c9cdd6", "k": "#d4d7df", "h": "#dcdfe7",
+        "n": "#cfe8de", "p": "#e2d6ec", "b": "#b8bcc6", "c": "#ffffff"}},
+    {"name": "갈색 비둘기", "weight": 1.5, "palette": {
+        "g": "#b98a6e", "l": "#d6b096", "d": "#8a5a42", "k": "#6b4636", "h": "#a8775c",
+        "n": "#a89a5a", "p": "#a2687a", "b": "#6b4030", "c": "#e8d2c0"}},
+    {"name": "검은 비둘기", "weight": 1, "palette": {
+        "g": "#4a4c58", "l": "#6a6d7a", "d": "#34363f", "k": "#25262d", "h": "#3f414c",
+        "b": "#22232a", "c": "#8a8d98"}},
+]
+
 
 def head(g, cx, cy, eye="open", facing=1):
     ellipse(g, cx, cy, 2.3, 2.0, "h")
@@ -296,7 +310,7 @@ if __name__ == "__main__":
     out = os.path.join(here, "..", "renderer", "sprites", "pigeon.js")
     os.makedirs(os.path.dirname(out), exist_ok=True)
     write_js(out, "pigeon", {
-        "W": W, "H": H, "palette": PALETTE, "frames": FRAMES, "hang": HANG,
+        "W": W, "H": H, "palette": PALETTE, "variants": VARIANTS, "frames": FRAMES, "hang": HANG,
         "hangAnchorRow": HANG_ANCHOR_ROW, "items": ITEMS, "beak": BEAK,
     })
     if len(sys.argv) > 1:

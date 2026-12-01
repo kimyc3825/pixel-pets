@@ -14,6 +14,52 @@ window.PET_SPRITES.frog = {
   "t": "#f2668b",
   "w": "#dfeaf3"
  },
+ "variants": [
+  {
+   "name": "청개구리",
+   "weight": 4
+  },
+  {
+   "name": "갈색 개구리",
+   "weight": 2,
+   "palette": {
+    "g": "#a8794a",
+    "h": "#c99c66",
+    "d": "#7a5230",
+    "b": "#f3e2c0"
+   }
+  },
+  {
+   "name": "파란 독개구리",
+   "weight": 1,
+   "palette": {
+    "g": "#2f7fd8",
+    "h": "#5aa8f0",
+    "d": "#1d4f9a",
+    "b": "#a8d4ff"
+   }
+  },
+  {
+   "name": "노란 독개구리",
+   "weight": 1,
+   "palette": {
+    "g": "#f2c230",
+    "h": "#ffe066",
+    "d": "#c9921a",
+    "b": "#fff3b0"
+   }
+  },
+  {
+   "name": "토마토개구리",
+   "weight": 1,
+   "palette": {
+    "g": "#d8452f",
+    "h": "#f07a55",
+    "d": "#9e2a1c",
+    "b": "#f6c1a8"
+   }
+  }
+ ],
  "frames": {
   "sit": [
    "....................",

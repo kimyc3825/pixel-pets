@@ -30,6 +30,15 @@ PALETTE = {
     "m": "#a8865e",
 }
 
+# 색 변형. 켤 때마다 하나를 무게(weight) 비율로 골라 palette의 글자 색만 바꾼다(renderer/variants.js).
+VARIANTS = [
+    {"name": "갈색 닭", "weight": 3},
+    {"name": "흰 닭", "weight": 2, "palette": {"b": "#f4efe6", "h": "#ffffff", "d": "#d6cfc2", "c": "#fbf6ea"}},
+    {"name": "황금 닭", "weight": 1.5, "palette": {"b": "#e0a450", "h": "#f2c27a", "d": "#b07a30", "c": "#f6dcae"}},
+    {"name": "오골계", "weight": 1, "palette": {
+        "b": "#2f2c33", "h": "#4a4652", "d": "#1d1b20", "c": "#3a3640", "r": "#7a2f45"}},
+]
+
 
 def head_layer(cx, cy, eye="open", beak="closed", facing=1, w=W, h=H):
     g = grid(w, h)
@@ -287,6 +296,6 @@ if __name__ == "__main__":
     check(HANG, HW, HH, PALETTE, "chicken.hang")
     here = os.path.dirname(os.path.abspath(__file__))
     write_js(os.path.join(here, "..", "renderer", "sprites", "chicken.js"), "chicken", {
-        "W": W, "H": H, "palette": PALETTE, "frames": FRAMES, "hang": HANG,
+        "W": W, "H": H, "palette": PALETTE, "variants": VARIANTS, "frames": FRAMES, "hang": HANG,
         "hangAnchorRow": HANG_ANCHOR_ROW, "items": ITEMS, "feet": FEET, "vent": VENT, "beakPeck": BEAK_PECK,
     })

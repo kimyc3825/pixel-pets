@@ -20,6 +20,43 @@ window.PET_SPRITES.chicken = {
   "g": "#f5c542",
   "m": "#a8865e"
  },
+ "variants": [
+  {
+   "name": "갈색 닭",
+   "weight": 3
+  },
+  {
+   "name": "흰 닭",
+   "weight": 2,
+   "palette": {
+    "b": "#f4efe6",
+    "h": "#ffffff",
+    "d": "#d6cfc2",
+    "c": "#fbf6ea"
+   }
+  },
+  {
+   "name": "황금 닭",
+   "weight": 1.5,
+   "palette": {
+    "b": "#e0a450",
+    "h": "#f2c27a",
+    "d": "#b07a30",
+    "c": "#f6dcae"
+   }
+  },
+  {
+   "name": "오골계",
+   "weight": 1,
+   "palette": {
+    "b": "#2f2c33",
+    "h": "#4a4652",
+    "d": "#1d1b20",
+    "c": "#3a3640",
+    "r": "#7a2f45"
+   }
+  }
+ ],
  "frames": {
   "stand": [
    "...............o....",

@@ -18,6 +18,47 @@ window.PET_SPRITES.squirrel = {
   "m": "#7a5531",
   "c": "#5c3d22"
  },
+ "variants": [
+  {
+   "name": "갈색 다람쥐",
+   "weight": 4
+  },
+  {
+   "name": "붉은 다람쥐",
+   "weight": 1.5,
+   "palette": {
+    "b": "#c4512a",
+    "h": "#e0794a",
+    "t": "#a53f1f",
+    "u": "#d66a3a",
+    "s": "#6b2a14"
+   }
+  },
+  {
+   "name": "회색 다람쥐",
+   "weight": 1.5,
+   "palette": {
+    "b": "#8d8f96",
+    "h": "#b5b7bd",
+    "t": "#6e7078",
+    "u": "#a3a5ac",
+    "s": "#4a4b52",
+    "w": "#f2f2f2"
+   }
+  },
+  {
+   "name": "청설모",
+   "weight": 1.5,
+   "palette": {
+    "b": "#4a3f3a",
+    "h": "#6b5d55",
+    "t": "#3a302c",
+    "u": "#5a4c45",
+    "s": "#2a221f",
+    "w": "#ece4d8"
+   }
+  }
+ ],
  "frames": {
   "stand": [
    "..ottto...............",

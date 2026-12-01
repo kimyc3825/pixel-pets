@@ -20,7 +20,7 @@ def files_for(keys: list[str]) -> list[Path]:
     if unknown:
         raise SystemExit(f"모르는 동물: {', '.join(unknown)} (가능: {', '.join(STANDALONE + KIT_PETS)})")
     kit = [k for k in KIT_PETS if k in keys]
-    out = [R / f"{k}.js" for k in STANDALONE if k in keys]
+    out = [R / "variants.js"] + [R / f"{k}.js" for k in STANDALONE if k in keys]
     if kit:
         out.append(R / "petkit.js")
         out += [R / "sprites" / f"{k}.js" for k in kit]

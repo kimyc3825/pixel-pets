@@ -134,6 +134,10 @@
     const HANG_ANCHOR_Y = (art.hangAnchorRow + 0.5) * SCALE;
     const STORAGE_KEY = `${STORAGE_PREFIX}${def.key}_v1`;
     const sprites = {};
+    // 색 변형(art.variants: [{ name, weight, palette }]). 켤 때 하나 고르고 저장해 두며, 껐다 켤 때만 새로 고른다.
+    const VARIANTS = art.variants && art.variants.length ? art.variants : [{ name: "" }];
+    let variant = VARIANTS[0];
+    let palette = art.palette;
 
     let root = null;
     let canvas = null;
@@ -249,7 +253,7 @@
       const rows = art.items[name];
       const el = document.createElement("div");
       el.className = "pet-item is-new";
-      const itemCanvas = paint(rows, art.palette);
+      const itemCanvas = paint(rows, palette);
       itemCanvas.style.width = `${rows[0].length * SCALE}px`;
       itemCanvas.style.height = `${rows.length * SCALE}px`;
       el.appendChild(itemCanvas);
@@ -267,7 +271,7 @@
     };
     p.setItemArt = (item, name) => {
       const rows = art.items[name];
-      const next = paint(rows, art.palette);
+      const next = paint(rows, palette);
       item.canvas.width = next.width;
       item.canvas.height = next.height;
       item.canvas.getContext("2d").drawImage(next, 0, 0);
@@ -502,14 +506,19 @@
 
     const spawn = (state) => {
       if (root) return;
-      if (!sprites[def.idleFrame]) {
+      const V = window.PixelPetVariants;
+      const next = V ? V.choose(def.key, VARIANTS, state.variant) : VARIANTS[0];
+      if (next !== variant || !sprites[def.idleFrame]) {
+        variant = next;
+        palette = Object.assign({}, art.palette, variant.palette || {});
         Object.keys(FRAMES).forEach((name) => {
-          sprites[name] = paint(FRAMES[name], art.palette);
+          sprites[name] = paint(FRAMES[name], palette);
         });
         Object.keys(HANG).forEach((name) => {
-          sprites[name] = paint(HANG[name], art.palette);
+          sprites[name] = paint(HANG[name], palette);
         });
       }
+      p.variant = variant.name;
       root = document.createElement("div");
       root.className = "pet-root";
       root.style.width = `${p.w}px`;
@@ -575,7 +584,9 @@
     };
 
     const saveState = () => {
-      if (root && p.mode !== "leave") writeState({ on: true, x: Math.round(p.x), y: Math.round(p.y), dir: p.dir });
+      if (root && p.mode !== "leave") {
+        writeState({ on: true, x: Math.round(p.x), y: Math.round(p.y), dir: p.dir, variant: variant.name });
+      }
     };
 
     const startDrag = () => {
@@ -656,6 +667,7 @@
       window.__pets = window.__pets || {};
       const api = {
         label: def.label,
+        variant: () => (root ? variant.name : ""),
         isOn: () => !!root && p.mode !== "leave",
         hasState: () => readState().on !== undefined,
         show: () => {
