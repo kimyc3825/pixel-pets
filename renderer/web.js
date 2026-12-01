@@ -139,7 +139,9 @@
     const left = Math.max(4, Math.min(window.innerWidth - w - 4, r.left));
     const below = r.bottom + 4;
     const above = r.top - h - 4;
-    const top = below + h + 4 <= window.innerHeight ? below : above >= 4 ? above : Math.max(4, window.innerHeight - h - 4);
+    const want = below + h + 4 <= window.innerHeight ? below : above >= 4 ? above : window.innerHeight - h - 4;
+    // 기준 요소가 화면 밖(스크롤된 메뉴 아래쪽 등)에 있어도 메뉴는 화면 안에 둔다.
+    const top = Math.max(4, Math.min(window.innerHeight - h - 4, want));
     menu.style.left = `${Math.round(left)}px`;
     menu.style.top = `${Math.round(top)}px`;
   };
