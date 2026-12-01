@@ -58,7 +58,7 @@ const makeWorld = (extraWindow) => {
         const m = /^\[([\w-]+)\]$/.exec(sel);
         return m && m[1] in this.attrs ? this : null;
       },
-      getContext: () => ({ clearRect() {}, drawImage() {}, fillRect() {}, save() {}, restore() {}, translate() {}, scale() {}, rotate() {} }),
+      getContext: () => ({ clearRect() {}, drawImage() {}, fillRect() {}, save() {}, restore() {}, translate() {}, scale() {}, rotate() {}, setTransform() {} }),
       getBoundingClientRect: () => ({ left: 300, top: 300, width: 10, height: 10, right: 310, bottom: 310 }),
     };
     return el;
@@ -89,6 +89,9 @@ const makeWorld = (extraWindow) => {
         winL[t] = (winL[t] || []).concat(f);
       },
       dispatchEvent: (e) => (winL[e.type] || []).forEach((f) => f(e)),
+      removeEventListener: (t, f) => {
+        winL[t] = (winL[t] || []).filter((g) => g !== f);
+      },
     },
     extraWindow || {},
   );
@@ -131,7 +134,7 @@ const makeWorld = (extraWindow) => {
     const ev = { target, clientX: 305, clientY: 305, preventDefault() {}, stopPropagation() {}, stopImmediatePropagation() {} };
     (docL.click || []).forEach((f) => f(ev));
   };
-  return { win, doc, store, load, ready, run, click, mkEl };
+  return { docL, win, doc, store, load, ready, run, click, mkEl };
 };
 
 // 1) 웹페이지: 묶음 파일 + 설정값
@@ -250,6 +253,35 @@ const makeWorld = (extraWindow) => {
   check(total > 40 && !bad.length, `변형: ${total}가지 모습을 하나씩 켜서 누르고 끌어도 오류가 없고 모습이 저장된다${bad.length ? "\n  " + bad.join("\n  ") : ""}`);
 }
 
+// 화면보호기: 켜면 시간이 지날수록 늘어나 화면 대부분을 덮고, 입력이 있으면 꺼진다
+{
+  const w = makeWorld({ PIXEL_PETS: { storagePrefix: "s_" } });
+  w.load(path.join(ROOT, "web", "pixel-pets.js"));
+  w.ready();
+  const saver = w.win.PixelPetsScreensaver;
+  saver.start();
+  w.run(30000);
+  const early = saver.stats().pets;
+  let err = null;
+  try {
+    w.run(4 * 60000);
+  } catch (e) {
+    err = e;
+  }
+  const st = saver.stats();
+  check(!err, `화면보호기: 4분 30초 돌려도 오류가 없다${err ? " - " + err.stack : ""}`);
+  check(early >= 5 && early < 30, `화면보호기: 처음 30초에는 천천히 늘어난다 (${early}마리)`);
+  check(st.covered >= 0.85 || st.full, `화면보호기: 시간이 지나면 화면 대부분을 덮는다 (${st.pets}마리, 덮인 비율 ${(st.covered * 100).toFixed(0)}%)`);
+  const move = (x, y) => (w.docL.mousemove || []).forEach((f) => f({ type: "mousemove", clientX: x, clientY: y }));
+  move(100, 100);
+  move(105, 102);
+  check(saver.isOn(), "화면보호기: 손이 살짝 떨린 정도로는 꺼지지 않는다");
+  move(300, 300);
+  w.run(1000);
+  const left = w.doc.body.children.filter((c) => c.className === "pixel-pet-saver" && !c.removed).length;
+  check(!saver.isOn() && left === 0, "화면보호기: 마우스를 움직이면 꺼지고 캔버스가 사라진다");
+}
+
 // 3) 데스크톱 앱: renderer/index.html의 순서대로 + host.js
 {
   const sent = [];
@@ -279,6 +311,13 @@ const makeWorld = (extraWindow) => {
   cmd("all:show");
   w.run(2000);
   check(last().every((s) => s.on), "데스크톱: 모두 켜기");
+  cmd("saver:start");
+  w.run(20000);
+  const saverStats = w.win.PixelPetsScreensaver.stats();
+  check(w.win.PixelPetsScreensaver.isOn() && saverStats.pets > 3, `데스크톱: 트레이 명령으로 화면보호기가 켜진다 (${saverStats.pets}마리)`);
+  cmd("saver:stop");
+  w.run(1000);
+  check(!w.win.PixelPetsScreensaver.isOn(), "데스크톱: 트레이 명령으로 화면보호기가 꺼진다");
   cmd("only:dog");
   w.run(2000);
   check(last().filter((s) => s.on).map((s) => s.key).join() === "dog", "데스크톱: only:dog로 강아지만 남는다");

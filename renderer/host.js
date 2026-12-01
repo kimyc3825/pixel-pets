@@ -43,6 +43,13 @@
           return;
         }
         const [who, action] = String(command).split(":");
+        if (who === "saver") {
+          // 화면보호기는 메인 프로세스가 입력을 보고 끄므로 화면 쪽에서는 입력으로 끄지 않는다.
+          const saver = window.PixelPetsScreensaver;
+          if (saver && action === "start") saver.start({ exitOnInput: false });
+          else if (saver && action === "stop") saver.stop();
+          return;
+        }
         if (who === "only") {
           // "only:dog,cat": 적힌 동물만 켜고 나머지는 끈다.
           const keep = String(action || "").split(",");

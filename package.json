@@ -1,6 +1,6 @@
 {
   "name": "pixel-pets",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "화면 위를 돌아다니는 픽셀 동물들(데스크톱 앱과 웹페이지용 묶음 파일)",
   "main": "main.js",
   "license": "CC-BY-NC-ND-4.0",

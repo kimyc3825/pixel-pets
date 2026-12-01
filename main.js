@@ -3,8 +3,9 @@
 // 창은 평소 클릭을 통과시킨다(setIgnoreMouseEvents + forward). 마우스가 동물이나 공 위에 오면 화면 쪽에서
 // set-clickable을 보내 그때만 클릭을 받는다. forward 덕분에 통과 중에도 마우스 이동은 화면에 전달된다.
 // 창은 포커스를 받지 않는다(focusable: false). 동물을 눌러도 쓰던 프로그램의 입력 포커스가 그대로 남는다.
-// 켜고 끄기, 업데이트 확인, 로그인할 때 자동 실행, 종료는 작업 표시줄 트레이 아이콘 메뉴로 한다.
-const { app, BrowserWindow, Tray, Menu, ipcMain, screen, nativeImage, dialog, net } = require("electron");
+// 켜고 끄기, 화면보호기, 업데이트 확인, 로그인할 때 자동 실행, 종료는 작업 표시줄 트레이 아이콘 메뉴로 한다.
+const { app, BrowserWindow, Tray, Menu, ipcMain, screen, nativeImage, dialog, net, powerMonitor } = require("electron");
+const fs = require("fs");
 const path = require("path");
 const updater = require("./update");
 
@@ -18,10 +19,30 @@ if (!app.requestSingleInstanceLock()) {
   app.quit();
 }
 
+// 화면보호기가 도는 동안에는 작업 표시줄까지 덮도록 화면 전체로 넓힌다.
+let saverOn = false;
 const fitToWorkArea = () => {
   if (!win) return;
-  const { workArea } = screen.getPrimaryDisplay();
-  win.setBounds(workArea);
+  const display = screen.getPrimaryDisplay();
+  win.setBounds(saverOn ? display.bounds : display.workArea);
+};
+
+// 설정 파일(사용자 데이터 폴더의 settings.json). 지금은 화면보호기 자동 시작 시간만 둔다.
+const SETTINGS_FILE = () => path.join(app.getPath("userData"), "settings.json");
+let settings = { saverIdleMinutes: 0 };
+const loadSettings = () => {
+  try {
+    settings = Object.assign(settings, JSON.parse(fs.readFileSync(SETTINGS_FILE(), "utf8")));
+  } catch (error) {
+    // 처음 실행이면 파일이 없다.
+  }
+};
+const saveSettings = () => {
+  try {
+    fs.writeFileSync(SETTINGS_FILE(), JSON.stringify(settings, null, 1));
+  } catch (error) {
+    // 저장하지 못해도 이번 실행 동안은 메뉴에서 고른 값을 쓴다.
+  }
 };
 
 const createWindow = () => {
@@ -172,6 +193,37 @@ const checkForUpdate = async () => {
   }
 };
 
+// ---------- 화면보호기 ----------
+// 켜고 끄기는 메인 프로세스가 정한다. 창은 포커스를 받지 않아 키 입력을 못 보므로, 시스템 유휴 시간(마지막 키·마우스 입력 뒤 경과 초)으로 판단한다.
+// - 자동 시작: settings.saverIdleMinutes분 동안 입력이 없으면 켠다(0이면 켜지 않음).
+// - 끄기: 켠 지 3초가 지난 뒤 입력이 있으면(유휴 시간이 1초 미만) 끈다. 메뉴로 켠 직후 마우스를 치우는 동안은 끄지 않는다.
+let saverStartedAt = 0;
+const startSaver = () => {
+  if (saverOn || !win) return;
+  saverOn = true;
+  saverStartedAt = Date.now();
+  fitToWorkArea();
+  send("saver:start");
+};
+const stopSaver = () => {
+  if (!saverOn) return;
+  saverOn = false;
+  send("saver:stop");
+  // 동물이 사라지는 0.6초가 지난 뒤 창을 원래 크기로 줄인다.
+  setTimeout(fitToWorkArea, 700);
+};
+const watchIdle = () => {
+  setInterval(() => {
+    const idle = powerMonitor.getSystemIdleTime();
+    if (saverOn) {
+      if (Date.now() - saverStartedAt > 3000 && idle < 1) stopSaver();
+    } else if (settings.saverIdleMinutes > 0 && idle >= settings.saverIdleMinutes * 60) {
+      startSaver();
+    }
+  }, 1000);
+};
+const SAVER_CHOICES = [0, 3, 5, 10, 30];
+
 // Windows 로그인할 때 자동 실행. npm start로 띄운 개발 실행이라 electron.exe에 앱 폴더를 인자로 넘겨 등록한다.
 const loginItem = () => ({ path: process.execPath, args: [app.getAppPath()] });
 const autoStartOn = () => app.getLoginItemSettings(loginItem()).openAtLogin;
@@ -206,6 +258,22 @@ const buildMenu = () => {
       { label: "모두 켜기", click: () => send("all:show") },
       { label: "모두 끄기", click: () => send("all:hide") },
       { type: "separator" },
+      {
+        label: "화면보호기",
+        submenu: [
+          { label: "지금 시작", click: startSaver },
+          { type: "separator" },
+          ...SAVER_CHOICES.map((minutes) => ({
+            label: minutes ? `자리를 비우고 ${minutes}분 뒤 자동 시작` : "자동 시작 안 함",
+            type: "radio",
+            checked: settings.saverIdleMinutes === minutes,
+            click: () => {
+              settings.saverIdleMinutes = minutes;
+              saveSettings();
+            },
+          })),
+        ],
+      },
       { label: "업데이트 확인…", click: checkForUpdate },
       ...autoStart,
       { label: "종료", click: quitApp },
@@ -231,7 +299,9 @@ ipcMain.on("pets-state", (_event, list) => {
 });
 
 app.whenReady().then(() => {
+  loadSettings();
   createWindow();
+  watchIdle();
   tray = new Tray(nativeImage.createFromPath(path.join(__dirname, "assets", "tray.png")));
   tray.setToolTip("Pixel Pets");
   buildMenu();

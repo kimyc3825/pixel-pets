@@ -121,13 +121,27 @@
     [
       ["모두 켜기", api.showAll],
       ["모두 끄기", api.hideAll],
-    ].forEach(([text, run]) => {
+    ]
+      .concat(
+        window.PixelPetsScreensaver
+          ? [
+              [
+                "화면보호기 시작",
+                () => {
+                  closeMenu();
+                  window.PixelPetsScreensaver.start();
+                },
+              ],
+            ]
+          : [],
+      )
+      .forEach(([text, run]) => {
       const button = document.createElement("button");
       button.type = "button";
       button.textContent = text;
       button.addEventListener("click", () => {
         run();
-        fillMenu();
+        if (menu) fillMenu();
       });
       menu.appendChild(button);
     });

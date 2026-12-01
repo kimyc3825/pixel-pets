@@ -25,6 +25,7 @@ def files_for(keys: list[str]) -> list[Path]:
         out.append(R / "petkit.js")
         out += [R / "sprites" / f"{k}.js" for k in kit]
         out += [R / f"{k}.js" for k in kit]
+    out.append(R / "screensaver.js")
     out.append(R / "web.js")
     return out
 
