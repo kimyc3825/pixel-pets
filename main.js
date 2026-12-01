@@ -11,7 +11,7 @@ const updater = require("./update");
 
 let win = null;
 let tray = null;
-// 화면이 보고한 동물 목록: [{ key, label, on }]. 트레이 메뉴의 체크 항목이 된다.
+// 화면이 보고한 동물 목록: [{ key, label(모습 이름 포함), name(동물 이름), on }]. 트레이 메뉴의 체크 항목이 된다.
 let petList = [];
 let quitting = false;
 
@@ -27,9 +27,9 @@ const fitToWorkArea = () => {
   win.setBounds(saverOn ? display.bounds : display.workArea);
 };
 
-// 설정 파일(사용자 데이터 폴더의 settings.json). 지금은 화면보호기 자동 시작 시간만 둔다.
+// 설정 파일(사용자 데이터 폴더의 settings.json). 화면보호기 자동 시작 시간(분, 0이면 안 함)과 나올 동물(빈 값이면 모든 동물)을 둔다.
 const SETTINGS_FILE = () => path.join(app.getPath("userData"), "settings.json");
-let settings = { saverIdleMinutes: 0 };
+let settings = { saverIdleMinutes: 0, saverSpecies: "" };
 const loadSettings = () => {
   try {
     settings = Object.assign(settings, JSON.parse(fs.readFileSync(SETTINGS_FILE(), "utf8")));
@@ -203,14 +203,16 @@ const startSaver = () => {
   saverOn = true;
   saverStartedAt = Date.now();
   fitToWorkArea();
-  send("saver:start");
+  send(`saver:start:${settings.saverSpecies || ""}`);
 };
 const stopSaver = () => {
   if (!saverOn) return;
   saverOn = false;
   send("saver:stop");
-  // 동물이 사라지는 0.6초가 지난 뒤 창을 원래 크기로 줄인다.
-  setTimeout(fitToWorkArea, 700);
+  // 동물들이 도망가는 시간(최대 2.2초)이 지난 뒤 창을 원래 크기로 줄인다. 그 사이에 다시 켜졌으면 줄이지 않는다.
+  setTimeout(() => {
+    if (!saverOn) fitToWorkArea();
+  }, 2500);
 };
 const watchIdle = () => {
   setInterval(() => {
@@ -263,6 +265,19 @@ const buildMenu = () => {
         submenu: [
           { label: "지금 시작", click: startSaver },
           { type: "separator" },
+          {
+            label: "나올 동물",
+            submenu: [{ key: "", name: "모든 동물" }].concat(petList.map((pet) => ({ key: pet.key, name: pet.name }))).map((choice) => ({
+              label: choice.name,
+              type: "radio",
+              checked: (settings.saverSpecies || "") === choice.key,
+              click: () => {
+                settings.saverSpecies = choice.key;
+                saveSettings();
+              },
+            })),
+          },
+          { type: "separator" },
           ...SAVER_CHOICES.map((minutes) => ({
             label: minutes ? `자리를 비우고 ${minutes}분 뒤 자동 시작` : "자동 시작 안 함",
             type: "radio",
@@ -294,7 +309,7 @@ ipcMain.on("pets-state", (_event, list) => {
     send(`only:${onlyPending}`);
     onlyPending = "";
   }
-  petList = list.map((pet) => ({ key: String(pet.key), label: String(pet.label), on: !!pet.on }));
+  petList = list.map((pet) => ({ key: String(pet.key), label: String(pet.label), name: String(pet.name || pet.label), on: !!pet.on }));
   buildMenu();
 });
 

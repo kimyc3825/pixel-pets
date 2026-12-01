@@ -276,10 +276,33 @@ const makeWorld = (extraWindow) => {
   move(100, 100);
   move(105, 102);
   check(saver.isOn(), "화면보호기: 손이 살짝 떨린 정도로는 꺼지지 않는다");
+  const before = saver.stats().pets;
   move(300, 300);
-  w.run(1000);
+  check(!saver.isOn() && saver.stats().leaving, "화면보호기: 마우스를 움직이면 꺼지면서 동물들이 도망가기 시작한다");
+  w.run(1200);
+  const during = saver.stats().pets;
+  check(during < before, `화면보호기: 도망가는 동안 화면 밖으로 나간 동물이 빠진다 (${before}마리 → 1.2초 뒤 ${during}마리)`);
+  w.run(1500);
   const left = w.doc.body.children.filter((c) => c.className === "pixel-pet-saver" && !c.removed).length;
-  check(!saver.isOn() && left === 0, "화면보호기: 마우스를 움직이면 꺼지고 캔버스가 사라진다");
+  check(left === 0 && saver.stats().pets === 0, `화면보호기: ${saver.FLEE_MS / 1000}초 안에 모두 나가고 캔버스가 사라진다`);
+
+  // 동물 하나만 지정
+  ["pigeon", "hedgehog", "cat"].forEach((key) => {
+    saver.start({ species: key });
+    w.run(40000);
+    const only = saver.stats();
+    let fleeErr = null;
+    saver.stop();
+    try {
+      w.run(3000);
+    } catch (e) {
+      fleeErr = e;
+    }
+    check(
+      only.pets > 3 && only.species.join() === key && !fleeErr && saver.stats().pets === 0,
+      `화면보호기: ${key}만 지정하면 ${key}만 나오고(${only.pets}마리) 도망가며 끝난다${fleeErr ? " - " + fleeErr.message : ""}`,
+    );
+  });
 }
 
 // 3) 데스크톱 앱: renderer/index.html의 순서대로 + host.js
@@ -311,13 +334,20 @@ const makeWorld = (extraWindow) => {
   cmd("all:show");
   w.run(2000);
   check(last().every((s) => s.on), "데스크톱: 모두 켜기");
-  cmd("saver:start");
+  cmd("saver:start:");
   w.run(20000);
   const saverStats = w.win.PixelPetsScreensaver.stats();
   check(w.win.PixelPetsScreensaver.isOn() && saverStats.pets > 3, `데스크톱: 트레이 명령으로 화면보호기가 켜진다 (${saverStats.pets}마리)`);
   cmd("saver:stop");
-  w.run(1000);
-  check(!w.win.PixelPetsScreensaver.isOn(), "데스크톱: 트레이 명령으로 화면보호기가 꺼진다");
+  w.run(3000);
+  check(!w.win.PixelPetsScreensaver.isOn() && w.win.PixelPetsScreensaver.stats().pets === 0, "데스크톱: 트레이 명령으로 화면보호기가 꺼진다(도망간 뒤 비워짐)");
+  cmd("saver:start:duck");
+  w.run(20000);
+  check(w.win.PixelPetsScreensaver.stats().species.join() === "duck", "데스크톱: 나올 동물을 오리로 정하면 오리만 나온다");
+  cmd("saver:stop");
+  w.run(3000);
+  const st = sent.filter((x) => x[0] === "state").pop()[1];
+  check(st.every((x) => x.name && x.label.indexOf(x.name) === 0), "데스크톱: 트레이에 동물 이름(name)을 함께 보낸다");
   cmd("only:dog");
   w.run(2000);
   check(last().filter((s) => s.on).map((s) => s.key).join() === "dog", "데스크톱: only:dog로 강아지만 남는다");

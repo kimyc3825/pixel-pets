@@ -9557,9 +9557,11 @@ window.PET_SPRITES.chicken = {
 // - 그림은 평소 동물의 그림과 모습 변형(품종, 털색)을 그대로 쓴다. 고양이·강아지는 window.__petArt, 나머지는 window.PET_SPRITES.
 // - 새로 오는 동물은 덜 덮인 곳을 골라 간다. 화면의 COVER_TARGET만큼 덮이거나 MAX_PETS마리가 되면 그만 늘린다.
 //   걷다 쉬다를 반복하다가 화면이 찰수록 잠드는 동물이 많아져, 다 차면 대부분 잠든 채 쌓여 있다.
-// - window.PixelPetsScreensaver.start({ exitOnInput }) / stop() / isOn().
+// - 끝날 때는 동물마다 도망간다(FLEE): 비둘기·오리는 날갯짓하며 날아오르고, 고슴도치는 몸을 말아 굴러가고, 나머지는 가까운 옆으로 달리거나 뛰어간다.
+// - window.PixelPetsScreensaver.start({ exitOnInput, species }) / stop() / isOn().
 //   exitOnInput(기본 true): 시작 2초 뒤부터 마우스를 움직이거나 키를 누르면 끝난다. 데스크톱 앱은 메인 프로세스가 입력을 보고 끄므로 false로 부른다.
-// - window.PIXEL_PETS.screensaver = { idleMinutes: 5 }이면 그 페이지에서 그만큼 입력이 없을 때 저절로 켠다(기본은 켜지 않음).
+//   species: 동물 key 하나(예: "pigeon")를 주면 그 동물만 나온다. 없으면 모든 동물.
+// - window.PIXEL_PETS.screensaver = { idleMinutes: 5, species: "cat" }이면 그 페이지에서 그만큼 입력이 없을 때 저절로 켠다(기본은 켜지 않음).
 (() => {
   if (window.PixelPetsScreensaver) return;
   const CFG = window.PIXEL_PETS || {};
@@ -9581,6 +9583,21 @@ window.PET_SPRITES.chicken = {
     chicken: { walk: ["walk0", "walk1"], frameMs: 160, speed: 45, idle: ["stand", "peck0", "peck1"], sleep: ["sleep"] },
   };
 
+  // 끝날 때 도망가는 모습. fly: 위로 날아오름, hop: 뛰는 높이(px), roll: 몸을 말아 굴러감, feather: 날리는 깃털 소품.
+  const FLEE = {
+    cat: { frames: ["run2", "run1", "run3", "run0"], frameMs: 55, speed: 520 },
+    dog: { frames: ["run2", "run1", "run3", "run0"], frameMs: 60, speed: 480 },
+    pigeon: { frames: ["fly0", "fly1", "fly2", "fly1"], frameMs: 70, speed: 430, fly: true, feather: "featherS" },
+    squirrel: { frames: ["run0", "run1", "run2", "run3"], frameMs: 45, speed: 600 },
+    rabbit: { frames: ["crouch", "leap", "leap", "land"], frameMs: 70, speed: 500, hop: 26 },
+    frog: { frames: ["crouch", "jump0", "jump1", "crouch"], frameMs: 80, speed: 450, hop: 34 },
+    hedgehog: { frames: ["ball"], frameMs: 1000, speed: 430, roll: true },
+    duck: { frames: ["flap0", "flap1"], frameMs: 70, speed: 380, fly: true },
+    chicken: { frames: ["flap0", "flap1"], frameMs: 60, speed: 420, hop: 16, feather: "featherH" },
+  };
+  // 도망은 이 시간 안에 끝난다. 그때까지 화면에 남은 동물은 지운다.
+  const FLEE_MS = 2200;
+
   const rand = (min, max) => min + Math.random() * (max - min);
   const pick = (items) => items[Math.floor(Math.random() * items.length)];
 
@@ -9589,7 +9606,7 @@ window.PET_SPRITES.chicken = {
     const a = window.__petArt && window.__petArt[key];
     if (a) return { frames: a.BASE_FRAMES, palette: a.BASE_PALETTE, variants: a.VARIANTS, reshape: a.RESHAPE };
     const s = window.PET_SPRITES && window.PET_SPRITES[key];
-    if (s && window.PetKit) return { frames: s.frames, palette: s.palette, variants: s.variants || [{ name: "" }] };
+    if (s && window.PetKit) return { frames: s.frames, palette: s.palette, variants: s.variants || [{ name: "" }], items: s.items };
     return null;
   };
   const species = () =>
@@ -9641,9 +9658,11 @@ window.PET_SPRITES.chicken = {
     const palette = Object.assign({}, art.palette, variant.palette || {});
     const spec = SPECS[key];
     const out = {};
-    spec.walk.concat(spec.idle, spec.sleep).forEach((name) => {
+    const flee = FLEE[key];
+    spec.walk.concat(spec.idle, spec.sleep, flee.frames).forEach((name) => {
       if (frames[name] && !out[name]) out[name] = paint(frames[name], palette);
     });
+    if (flee.feather && art.items && art.items[flee.feather]) out[flee.feather] = paint(art.items[flee.feather], palette);
     cache[id] = out;
     return out;
   };
@@ -9664,6 +9683,8 @@ window.PET_SPRITES.chicken = {
   let firstMouse = null;
   let viewW = 0;
   let viewH = 0;
+  let leavingAt = 0;
+  let feathers = [];
 
   // 덮인 정도: 24px 칸의 가운데가 어떤 동물의 칠해진 범위 안에 들면 덮였다고 센다.
   const CELL = 24;
@@ -9772,6 +9793,12 @@ window.PET_SPRITES.chicken = {
 
   const frameOf = (p, now) => {
     const spec = p.spec;
+    if (p.mode === "flee") {
+      // 놀라서 잠깐 멈칫한 뒤 도망 그림으로 바뀐다.
+      if (now - leavingAt < p.delay) return spec.idle[0];
+      const f = p.flee.frames.filter((name) => p.sprites[name]);
+      return f.length ? f[Math.floor(now / p.flee.frameMs + p.phase) % f.length] : spec.walk[Math.floor(now / 60) % spec.walk.length];
+    }
     if (p.mode === "walk") return spec.walk[Math.floor(now / spec.frameMs + p.phase) % spec.walk.length];
     if (p.mode === "idle") return spec.idle[Math.floor(now / 700 + p.phase) % spec.idle.length];
     return spec.sleep[Math.floor(now / 1300 + p.phase) % spec.sleep.length];
@@ -9796,6 +9823,10 @@ window.PET_SPRITES.chicken = {
     if (now - lastStep < FRAME_MS) return;
     const dt = lastStep ? Math.min(0.1, (now - lastStep) / 1000) : 0;
     lastStep = now;
+    if (leavingAt) {
+      fleeStep(now, dt);
+      return;
+    }
     if (!full && now >= nextSpawn) {
       // 처음엔 2초에 한 마리, 갈수록 간격이 줄어 0.25초까지 빨라진다(약 2~3분이면 화면이 찬다).
       spawn(now);
@@ -9824,6 +9855,10 @@ window.PET_SPRITES.chicken = {
         choose(p, now);
       }
     });
+    draw(now);
+  };
+
+  const draw = (now) => {
     // 아래쪽 동물이 위쪽 동물을 가리도록 발 위치 순서로 그린다.
     pets.sort((a, b) => a.y + a.h - (b.y + b.h));
     ctx.clearRect(0, 0, viewW, viewH);
@@ -9832,10 +9867,20 @@ window.PET_SPRITES.chicken = {
       const sprite = p.sprites[p.frame] || p.sprites[p.spec.walk[0]];
       const w = sprite.width * p.scale;
       const h = sprite.height * p.scale;
-      const hop = p.mode === "walk" && p.spec.hop ? Math.abs(Math.sin(now / 160 + p.phase)) * p.spec.hop : 0;
+      let hop = 0;
+      if (p.mode === "walk" && p.spec.hop) hop = Math.abs(Math.sin(now / 160 + p.phase)) * p.spec.hop;
+      if (p.mode === "flee" && p.flee.hop && now - leavingAt >= p.delay) hop = Math.abs(Math.sin(now / 95 + p.phase)) * p.flee.hop * (p.scale / 3);
       const x = Math.round(p.x + (p.w - w) / 2);
       const y = Math.round(p.y + p.h - h - hop);
-      if (p.dir < 0) {
+      if (p.spin) {
+        // 굴러가는 고슴도치: 그림 가운데를 축으로 돌린다.
+        ctx.save();
+        ctx.translate(x + w / 2, y + h / 2);
+        ctx.rotate(p.spin * p.dir);
+        if (p.dir < 0) ctx.scale(-1, 1);
+        ctx.drawImage(sprite, -w / 2, -h / 2, w, h);
+        ctx.restore();
+      } else if (p.dir < 0) {
         ctx.save();
         ctx.translate(x + w, y);
         ctx.scale(-1, 1);
@@ -9845,6 +9890,52 @@ window.PET_SPRITES.chicken = {
         ctx.drawImage(sprite, x, y, w, h);
       }
     });
+    feathers.forEach((f) => {
+      if (now < f.born) return;
+      const w = f.sprite.width * f.scale;
+      const h = f.sprite.height * f.scale;
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, Math.min(1, (f.born + 1800 - now) / 600));
+      ctx.translate(f.x, f.y);
+      ctx.rotate(f.rot);
+      ctx.drawImage(f.sprite, -w / 2, -h / 2, w, h);
+      ctx.restore();
+    });
+  };
+
+  const finish = () => {
+    window.cancelAnimationFrame(rafId);
+    if (canvas) canvas.remove();
+    canvas = null;
+    leavingAt = 0;
+    pets = [];
+    feathers = [];
+  };
+
+  const fleeStep = (now, dt) => {
+    const t = now - leavingAt;
+    pets.forEach((p) => {
+      if (t < p.delay) return;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      if (p.flee.fly) p.vy -= 90 * dt;
+      if (p.flee.roll) p.spin += (Math.abs(p.vx) * dt) / (p.h / 2);
+    });
+    feathers.forEach((f) => {
+      if (now < f.born) return;
+      f.vy = Math.min(45, f.vy + 60 * dt);
+      f.vx *= 1 - Math.min(1, 1.5 * dt);
+      f.x += (f.vx + Math.sin(now / 250 + f.rot) * 18) * dt;
+      f.y += f.vy * dt;
+      f.rot += dt * 1.5;
+    });
+    pets = pets.filter((p) => p.x + p.w > -40 && p.x < viewW + 40 && p.y + p.h > -40 && p.y < viewH + 40);
+    feathers = feathers.filter((f) => now < f.born + 1800);
+    if (t > FLEE_MS || (!pets.length && !feathers.length)) {
+      finish();
+      return;
+    }
+    draw(now);
   };
 
   const onInput = (event) => {
@@ -9862,8 +9953,12 @@ window.PET_SPRITES.chicken = {
   const INPUTS = ["mousemove", "pointermove", "pointerdown", "keydown", "wheel", "touchstart"];
 
   const start = (opts) => {
-    if (canvas) return;
+    if (canvas && !leavingAt) return;
+    // 도망가는 중에 다시 켜면 남은 동물을 바로 치우고 새로 시작한다.
+    if (canvas) finish();
     keys = species();
+    const only = (opts && opts.species) || (CFG.screensaver && CFG.screensaver.species);
+    if (only && keys.indexOf(only) >= 0) keys = [only];
     if (!keys.length) return;
     exitOnInput = !(opts && opts.exitOnInput === false);
     canvas = document.createElement("canvas");
@@ -9876,6 +9971,8 @@ window.PET_SPRITES.chicken = {
       if (canvas) canvas.style.opacity = "1";
     }, 20);
     pets = [];
+    feathers = [];
+    leavingAt = 0;
     started = performance.now();
     lastStep = 0;
     nextSpawn = 0;
@@ -9889,26 +9986,64 @@ window.PET_SPRITES.chicken = {
     rafId = window.requestAnimationFrame(step);
   };
 
+  // 끄기: 동물마다 화면 가운데에서 먼 쪽으로 도망가게 하고, 다 나가거나 FLEE_MS가 지나면 캔버스를 지운다.
   const stop = () => {
-    if (!canvas) return;
-    const leaving = canvas;
-    canvas = null;
+    if (!canvas || leavingAt) return;
+    leavingAt = performance.now();
     window.removeEventListener("resize", resize);
     INPUTS.forEach((type) => document.removeEventListener(type, onInput, true));
-    leaving.style.opacity = "0";
-    window.setTimeout(() => {
-      window.cancelAnimationFrame(rafId);
-      leaving.remove();
-      pets = [];
-    }, 650);
+    const cx = viewW / 2;
+    const cy = viewH / 2;
+    pets.forEach((p) => {
+      const f = FLEE[p.key];
+      const away = p.x + p.w / 2 >= cx ? 1 : -1;
+      let vx;
+      let vy;
+      if (f.fly) {
+        vx = away * rand(0.4, 0.9);
+        vy = -rand(0.7, 1.0);
+      } else {
+        vx = away;
+        vy = ((p.y + p.h / 2 - cy) / viewH) * rand(0.2, 0.6);
+      }
+      const n = Math.hypot(vx, vy);
+      const speed = f.speed * rand(0.85, 1.2) * (p.scale / 3);
+      p.mode = "flee";
+      p.flee = f;
+      p.delay = rand(0, 350);
+      p.vx = (vx / n) * speed;
+      p.vy = (vy / n) * speed;
+      p.dir = vx >= 0 ? 1 : -1;
+      p.spin = 0;
+      if (f.feather && p.sprites[f.feather] && feathers.length < 60 && Math.random() < 0.4) {
+        feathers.push({
+          sprite: p.sprites[f.feather],
+          scale: p.scale,
+          x: p.x + p.w / 2,
+          y: p.y + p.h / 2,
+          vx: rand(-40, 40),
+          vy: rand(-50, -10),
+          rot: rand(0, 6.28),
+          born: leavingAt + p.delay,
+        });
+      }
+    });
   };
 
   window.PixelPetsScreensaver = {
     start,
     stop,
-    isOn: () => !!canvas,
-    // 점검용: 지금 마릿수와 덮인 비율.
-    stats: () => ({ pets: pets.length, covered, full }),
+    isOn: () => !!canvas && !leavingAt,
+    // 점검용: 지금 마릿수, 덮인 비율, 나온 동물 종류, 도망 중인지.
+    stats: () => ({
+      pets: pets.length,
+      covered,
+      full,
+      leaving: !!leavingAt,
+      species: pets.reduce((acc, p) => (acc.indexOf(p.key) >= 0 ? acc : acc.concat(p.key)), []),
+    }),
+    // 도망가는 데 걸리는 최대 시간(ms). 데스크톱 앱이 창을 원래 크기로 줄이기 전에 기다린다.
+    FLEE_MS,
   };
 
   // 페이지에서 정한 시간만큼 입력이 없으면 저절로 켠다.

@@ -26,7 +26,7 @@
         const v = pet.isOn() && pet.variant ? pet.variant() : "";
         return v ? `${pet.label} · ${v}` : pet.label;
       };
-      host.reportState(Object.keys(all).map((key) => ({ key, label: labelOf(all[key]), on: !!all[key].isOn() })));
+      host.reportState(Object.keys(all).map((key) => ({ key, label: labelOf(all[key]), name: all[key].label, on: !!all[key].isOn() })));
     }
   };
 
@@ -42,11 +42,11 @@
           window.dispatchEvent(new Event("pagehide"));
           return;
         }
-        const [who, action] = String(command).split(":");
+        const [who, action, arg] = String(command).split(":");
         if (who === "saver") {
-          // 화면보호기는 메인 프로세스가 입력을 보고 끄므로 화면 쪽에서는 입력으로 끄지 않는다.
+          // 화면보호기는 메인 프로세스가 입력을 보고 끄므로 화면 쪽에서는 입력으로 끄지 않는다. arg는 나올 동물(빈 값이면 모든 동물).
           const saver = window.PixelPetsScreensaver;
-          if (saver && action === "start") saver.start({ exitOnInput: false });
+          if (saver && action === "start") saver.start({ exitOnInput: false, species: arg || "" });
           else if (saver && action === "stop") saver.stop();
           return;
         }

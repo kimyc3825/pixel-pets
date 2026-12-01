@@ -18,7 +18,7 @@
 4. 실행: `npm start`. 작업 표시줄 오른쪽 트레이에 고양이 머리 아이콘이 생기고 동물 9마리가 나온다.
    - 처음부터 일부만 켜려면 환경변수 `PIXEL_PETS_ONLY=dog,cat`을 주고 실행한다(PowerShell: `$env:PIXEL_PETS_ONLY='dog'; npm start`).
    - 실행 명령은 터미널을 붙잡지 않도록 백그라운드로 띄운다(PowerShell: `Start-Process npm -ArgumentList start -WorkingDirectory <폴더> -WindowStyle Hidden`).
-5. 사용자에게 알려 줄 것: 트레이 아이콘 오른쪽 클릭 메뉴에서 동물별 켜고 끄기, 모두 켜기·끄기, 화면보호기(지금 시작, 자리 비움 자동 시작), 업데이트 확인, "Windows 로그인할 때 자동 실행", 종료를 한다. 끌 때는 메뉴의 "종료"를 써야 위치가 저장된다.
+5. 사용자에게 알려 줄 것: 트레이 아이콘 오른쪽 클릭 메뉴에서 동물별 켜고 끄기, 모두 켜기·끄기, 화면보호기(지금 시작, 나올 동물, 자리 비움 자동 시작), 업데이트 확인, "Windows 로그인할 때 자동 실행", 종료를 한다. 끌 때는 메뉴의 "종료"를 써야 위치가 저장된다.
 6. 업데이트: 트레이 메뉴의 "업데이트 확인…"이 GitHub와 비교해 새 버전을 받고 다시 시작한다(git으로 받은 폴더만).
    손으로 할 때는 앱을 종료한 뒤 `git checkout -- package-lock.json`(npm이 다시 쓴 경우) → `git pull` → `npm install` → `npm start`.
 
@@ -50,7 +50,7 @@
 ```
 
 - 자바스크립트로도 켜고 끈다: `PixelPets.list()`, `show(key)`, `hide(key)`, `toggle(key)`, `isOn(key)`, `showAll()`, `hideAll()`, `openMenu(기준 요소)`, `closeMenu()`.
-- 화면보호기: `PixelPetsScreensaver.start()` / `stop()` / `isOn()`. 🐾 메뉴에도 "화면보호기 시작"이 있다. 시작 2초 뒤부터 마우스를 움직이거나 키를 누르면 끝난다. `window.PIXEL_PETS.screensaver = { idleMinutes: 5 }`이면 그 페이지에서 5분 동안 입력이 없을 때 저절로 시작한다(기본은 자동 시작 안 함).
+- 화면보호기: `PixelPetsScreensaver.start({ species })` / `stop()` / `isOn()`. `species`에 동물 key 하나(예: `"pigeon"`)를 주면 그 동물만 나온다. 🐾 메뉴에도 "화면보호기 시작"이 있다. 시작 2초 뒤부터 마우스를 움직이거나 키를 누르면 동물들이 도망가며(최대 2.2초) 끝난다. `window.PIXEL_PETS.screensaver = { idleMinutes: 5, species: "cat" }`이면 그 페이지에서 5분 동안 입력이 없을 때 저절로 시작한다(기본은 자동 시작 안 함).
 - 메뉴 색은 CSS 변수 `--pixel-pet-menu-bg`, `--pixel-pet-menu-fg`, `--pixel-pet-menu-line`으로 바꾼다.
 - 켜짐 여부와 위치는 동물마다 localStorage에 저장되어 새로고침 뒤에도 이어진다.
 - 동물은 `position: fixed`, `z-index: 5500`(소품은 5499~5500)으로 화면 전체를 돌아다닌다. 그림이 칠해진 픽셀 위에서만 클릭을 받고 나머지 클릭은 아래 페이지로 통과한다.
@@ -92,7 +92,7 @@
 | `web/pixel-pets.js` | 웹페이지용 묶음 파일. `tools/build_web.py`가 만든다. 직접 고치지 않는다 |
 | `tools/<동물>_build.py`, `tools/pixkit.py` | 그림 생성기(파이썬 표준 라이브러리만 씀) |
 | `renderer/variants.js` | 모습 변형 고르기와 그림 바꾸기(몸통 늘이기, 다리 줄이기) |
-| `renderer/screensaver.js` | 화면보호기. 평소 동물과 따로 캔버스 한 장에 그린다(30fps, 최대 800마리, 화면의 90%가 덮이면 그만 늘림). 종별 걷기·쉬기·잠자기 그림은 파일 안 `SPECS` |
+| `renderer/screensaver.js` | 화면보호기. 평소 동물과 따로 캔버스 한 장에 그린다(30fps, 최대 800마리, 화면의 90%가 덮이면 그만 늘림). 종별 걷기·쉬기·잠자기 그림은 `SPECS`, 끝날 때 도망가는 모습(날기, 구르기, 뛰기, 깃털)은 `FLEE` |
 | `update.js` | 데스크톱 앱의 업데이트 확인과 받기(GitHub compare API, `git pull --ff-only`) |
 | `tools/preview_variants.js` | 모습 변형 점검용 PNG |
 | `tests/smoke.js` | 가짜 DOM 위에서 웹페이지, 모든 모습 변형, 데스크톱 경우를 빠르게 돌려 보는 연기 테스트 |
