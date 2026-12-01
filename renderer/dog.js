@@ -680,6 +680,8 @@
     ".q-checkbox",
     ".q-table tbody tr",
     "[data-pixel-pet-toggle]",
+    "[data-pixel-pet-menu]",
+    ".pixel-pet-menu",
   ].join(",");
 
   const ALL_FRAMES = Object.assign({}, FRAMES, HANG);
