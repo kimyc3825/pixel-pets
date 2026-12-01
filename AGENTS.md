@@ -8,11 +8,24 @@
 
 모든 동물의 원본은 이 저장소의 `renderer/`다. 다른 프로젝트(예: fats-system 터미널)에 있는 사본은 여기서 만든 묶음 파일을 복사한 것이므로, 고칠 때는 이 저장소를 고치고 다시 복사한다.
 
-## 저장소 가져오기
+## 사용자의 데스크톱에 설치하기
 
-- 주소: https://github.com/kimyc3825/pixel-pets (지금은 비공개라 소유자 계정으로 로그인한 `gh`가 필요하다)
-- 받기: `gh repo clone kimyc3825/pixel-pets`
-- 묶음 파일만 필요하면: `gh api repos/kimyc3825/pixel-pets/contents/web/pixel-pets.js -H "Accept: application/vnd.github.raw" > pixel-pets.js`
+사용자가 "pixel-pets를 내 데스크톱에 설치해 줘"처럼 요청하면 이 순서로 한다. Windows 10/11 기준이다(macOS·Linux는 확인하지 않았다).
+
+1. 준비물 확인: `git --version`, `node --version`(18 이상). 없으면 사용자에게 설치를 안내한다(예: `winget install Git.Git OpenJS.NodeJS.LTS`).
+2. 받기: 사용자 홈 폴더에서 `git clone https://github.com/kimyc3825/pixel-pets.git`
+3. 설치: `cd pixel-pets` 후 `npm install` (Electron 약 100MB를 내려받는다)
+4. 실행: `npm start`. 작업 표시줄 오른쪽 트레이에 고양이 머리 아이콘이 생기고 동물 9마리가 나온다.
+   - 처음부터 일부만 켜려면 환경변수 `PIXEL_PETS_ONLY=dog,cat`을 주고 실행한다(PowerShell: `$env:PIXEL_PETS_ONLY='dog'; npm start`).
+   - 실행 명령은 터미널을 붙잡지 않도록 백그라운드로 띄운다(PowerShell: `Start-Process npm -ArgumentList start -WorkingDirectory <폴더> -WindowStyle Hidden`).
+5. 사용자에게 알려 줄 것: 트레이 아이콘 오른쪽 클릭 메뉴에서 동물별 켜고 끄기, 모두 켜기·끄기, "Windows 로그인할 때 자동 실행", 종료를 한다. 끌 때는 메뉴의 "종료"를 써야 위치가 저장된다.
+6. 업데이트: 앱을 종료한 뒤 `git pull` → `npm install` → `npm start`.
+
+## 저장소 가져오기(다른 용도)
+
+- 주소: https://github.com/kimyc3825/pixel-pets (공개 저장소)
+- 묶음 파일만: https://raw.githubusercontent.com/kimyc3825/pixel-pets/main/web/pixel-pets.js
+- CDN: `https://cdn.jsdelivr.net/gh/kimyc3825/pixel-pets@<태그>/web/pixel-pets.js` (태그를 고정해 쓴다. `@main`은 CDN 캐시 때문에 최신이 늦게 반영된다)
 
 ## 웹페이지에 넣기
 
@@ -30,9 +43,12 @@
 <!-- 3) 켜고 끄는 단추: 아무 요소에나 data-pixel-pet-toggle="<동물 key>" 또는 "all" -->
 <button data-pixel-pet-toggle="dog">강아지</button>
 <span class="pixel-pet-egg" data-pixel-pet-toggle="cat">🐱</span>  <!-- 숨은 이모지: 마우스를 올릴 때만 보인다 -->
+<!-- 4) 동물 고르기 메뉴: 누르면 동물별 체크박스와 모두 켜기·끄기가 있는 메뉴가 열린다 -->
+<span class="pixel-pet-egg" data-pixel-pet-menu>🐾</span>
 ```
 
-- 자바스크립트로도 켜고 끈다: `PixelPets.list()`, `show(key)`, `hide(key)`, `toggle(key)`, `isOn(key)`, `showAll()`, `hideAll()`.
+- 자바스크립트로도 켜고 끈다: `PixelPets.list()`, `show(key)`, `hide(key)`, `toggle(key)`, `isOn(key)`, `showAll()`, `hideAll()`, `openMenu(기준 요소)`, `closeMenu()`.
+- 메뉴 색은 CSS 변수 `--pixel-pet-menu-bg`, `--pixel-pet-menu-fg`, `--pixel-pet-menu-line`으로 바꾼다.
 - 켜짐 여부와 위치는 동물마다 localStorage에 저장되어 새로고침 뒤에도 이어진다.
 - 동물은 `position: fixed`, `z-index: 5500`(소품은 5499~5500)으로 화면 전체를 돌아다닌다. 그림이 칠해진 픽셀 위에서만 클릭을 받고 나머지 클릭은 아래 페이지로 통과한다.
 - 동물 일부만 넣으려면: `python tools/build_web.py out/pets.js cat duck chicken`. 엔진을 쓰는 동물이 없으면 엔진도 빠진다.
@@ -47,8 +63,8 @@
 | `renderer/petkit.js` | 나머지 동물이 함께 쓰는 엔진: 그리기, 이동, 말풍선, 소품, 드래그, 저장, `window.__pets` 등록. 머리 주석에 def 훅 목록이 있다 |
 | `renderer/<동물>.js` | 엔진을 쓰는 동물의 행동(`PetKit.create(def)`) |
 | `renderer/sprites/<동물>.js` | 그림 데이터. 생성기가 만든다. 직접 고치지 않는다 |
-| `renderer/web.js` | 웹페이지용 호스트(`window.PixelPets`, `data-pixel-pet-toggle`, `.pixel-pet-egg`, `autoShow`) |
-| `renderer/host.js`, `main.js`, `preload.js` | 데스크톱 앱 전용(트레이 메뉴, 창의 클릭 통과) |
+| `renderer/web.js` | 웹페이지용 호스트(`window.PixelPets`, `data-pixel-pet-toggle`, `data-pixel-pet-menu`, `.pixel-pet-egg`, `autoShow`) |
+| `renderer/host.js`, `main.js`, `preload.js` | 데스크톱 앱 전용(트레이 메뉴, 창의 클릭 통과, 로그인할 때 자동 실행, `PIXEL_PETS_ONLY`) |
 | `web/pixel-pets.js` | 웹페이지용 묶음 파일. `tools/build_web.py`가 만든다. 직접 고치지 않는다 |
 | `tools/<동물>_build.py`, `tools/pixkit.py` | 그림 생성기(파이썬 표준 라이브러리만 씀) |
 | `tests/smoke.js` | 가짜 DOM 위에서 웹페이지와 데스크톱 두 경우를 빠르게 돌려 보는 연기 테스트 |
@@ -79,8 +95,12 @@
 
 ## 알려진 사용처
 
-- fats-system 터미널(적용 예정): `web/pixel-pets.js`를 `ui/terminal/static/js/`로 복사하고 `topGap: 44`(터미널 상단바), `storagePrefix: "terminal_"`로 쓴다. 이 접두사를 쓰면 터미널에 원래 있던 고양이·강아지의 저장 상태(`terminal_cat_v1`, `terminal_dog_v1`)가 그대로 이어진다.
+- fats-system 터미널: `web/pixel-pets.js`를 `ui/terminal/static/js/pixel-pets.js`로 복사해 쓴다. 설정은 `topGap: 44`(터미널 상단바), `storagePrefix: "terminal_"`이고, 숨은 🐾(`data-pixel-pet-menu`)로 메뉴를 연다. 이 접두사 덕분에 터미널에 원래 있던 고양이·강아지의 저장 상태(`terminal_cat_v1`, `terminal_dog_v1`)가 이어진다. 묶음 파일을 바꾸면 fats-system 쪽에서 다시 복사한다.
 
 ## 라이선스
 
-아직 정하지 않았다(LICENSE 파일 없음). 정해지기 전에는 저장소 밖으로 배포하지 않는다.
+CC BY-NC-ND 4.0(저작자 표시, 비영리, 변경 금지). 저작권은 kimyc3825에게 있다. 전문은 `LICENSE`.
+
+- 개인·비영리 용도로 설치해 쓰거나, 묶음 파일을 고치지 않고 웹페이지에 넣는 것은 출처(이 저장소 주소)를 밝히면 된다.
+- 상업적 이용, 고친 판의 배포는 안 된다. 다른 사용자를 위해 동물을 고쳐 줬다면 그 사용자의 컴퓨터 안에서만 쓰고 배포하지 않는다.
+- 사용자가 상업적 용도를 원하면 저작권자에게 따로 허락을 받으라고 안내한다.

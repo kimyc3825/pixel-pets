@@ -4,6 +4,14 @@
 Windows 바탕화면용 Electron 앱으로 쓰거나, 묶음 파일 하나(`web/pixel-pets.js`)를 웹페이지에 넣어 쓴다.
 에이전트가 이 저장소를 쓰거나 고칠 때는 [AGENTS.md](AGENTS.md)를 먼저 읽는다.
 
+**Claude에게 맡기기**: Claude Code에 아래 한 줄을 붙여 넣으면 설치부터 실행까지 해 준다.
+
+```
+https://github.com/kimyc3825/pixel-pets 의 AGENTS.md를 읽고 내 데스크톱에 설치해서 실행해 줘
+```
+
+라이선스: [CC BY-NC-ND 4.0](LICENSE) (저작자 표시, 비영리, 변경 금지). 저작권은 kimyc3825에게 있다.
+
 ## 데스크톱 앱 실행
 
 ```
@@ -11,7 +19,8 @@ npm install
 npm start
 ```
 
-- 작업 표시줄 오른쪽 트레이에 고양이 머리 아이콘이 생긴다. 오른쪽 클릭 메뉴에서 동물을 하나씩 켜고 끄거나, 모두 켜기·모두 끄기·종료를 한다.
+- 작업 표시줄 오른쪽 트레이에 고양이 머리 아이콘이 생긴다. 오른쪽 클릭 메뉴에서 동물을 하나씩 켜고 끄거나, 모두 켜기·모두 끄기, Windows 로그인할 때 자동 실행, 종료를 한다.
+- 끌 때는 트레이 메뉴의 "종료"를 쓴다. 그래야 동물들의 위치가 저장된다.
 - 저장된 상태가 없는 동물(처음 실행했거나 새로 추가된 동물)은 나온다. 그 뒤로는 동물마다 마지막 켜짐 상태와 위치를 이어 간다.
 
 ## 웹페이지에 넣기
@@ -20,6 +29,7 @@ npm start
 <script>window.PIXEL_PETS = { topGap: 44, autoShow: ["cat"] };</script>
 <script src="pixel-pets.js"></script>
 <button data-pixel-pet-toggle="dog">강아지</button>
+<span class="pixel-pet-egg" data-pixel-pet-menu>🐾</span>  <!-- 동물 고르기 메뉴 -->
 ```
 
 설정값, 켜고 끄는 방법, 동물 일부만 묶는 법은 [AGENTS.md](AGENTS.md)에 있다. 예시는 `web/demo.html`.

@@ -3,6 +3,8 @@
   "version": "0.1.0",
   "description": "화면 위를 돌아다니는 픽셀 동물들(데스크톱 앱과 웹페이지용 묶음 파일)",
   "main": "main.js",
+  "license": "CC-BY-NC-ND-4.0",
+  "repository": "github:kimyc3825/pixel-pets",
   "private": true,
   "scripts": {
     "start": "electron ."

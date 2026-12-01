@@ -3,7 +3,7 @@
 // 창은 평소 클릭을 통과시킨다(setIgnoreMouseEvents + forward). 마우스가 동물이나 공 위에 오면 화면 쪽에서
 // set-clickable을 보내 그때만 클릭을 받는다. forward 덕분에 통과 중에도 마우스 이동은 화면에 전달된다.
 // 창은 포커스를 받지 않는다(focusable: false). 동물을 눌러도 쓰던 프로그램의 입력 포커스가 그대로 남는다.
-// 켜고 끄기와 종료는 작업 표시줄 트레이 아이콘 메뉴로 한다.
+// 켜고 끄기, 로그인할 때 자동 실행, 종료는 작업 표시줄 트레이 아이콘 메뉴로 한다.
 const { app, BrowserWindow, Tray, Menu, ipcMain, screen, nativeImage } = require("electron");
 const path = require("path");
 
@@ -76,14 +76,39 @@ const quitApp = () => {
   send("save");
   setTimeout(() => {
     if (tray) tray.destroy();
+    if (process.platform !== "win32") {
+      // Windows가 아닌 곳에서는 taskkill이 없다. 정상 종료를 쓴다(macOS·Linux에서는 아직 확인하지 않았다).
+      app.exit(0);
+      return;
+    }
     require("child_process")
       .spawn("taskkill", ["/PID", String(process.pid), "/T", "/F"], { detached: true, stdio: "ignore", windowsHide: true })
       .unref();
   }, 300);
 };
 
+// Windows 로그인할 때 자동 실행. npm start로 띄운 개발 실행이라 electron.exe에 앱 폴더를 인자로 넘겨 등록한다.
+const loginItem = () => ({ path: process.execPath, args: [app.getAppPath()] });
+const autoStartOn = () => app.getLoginItemSettings(loginItem()).openAtLogin;
+const setAutoStart = (on) => app.setLoginItemSettings({ ...loginItem(), openAtLogin: !!on });
+
 const buildMenu = () => {
   if (!tray) return;
+  const autoStart =
+    process.platform === "win32"
+      ? [
+          {
+            label: "Windows 로그인할 때 자동 실행",
+            type: "checkbox",
+            checked: autoStartOn(),
+            click: (item) => {
+              setAutoStart(item.checked);
+              buildMenu();
+            },
+          },
+          { type: "separator" },
+        ]
+      : [];
   tray.setContextMenu(
     Menu.buildFromTemplate([
       ...petList.map((pet) => ({
@@ -96,6 +121,7 @@ const buildMenu = () => {
       { label: "모두 켜기", click: () => send("all:show") },
       { label: "모두 끄기", click: () => send("all:hide") },
       { type: "separator" },
+      ...autoStart,
       { label: "종료", click: quitApp },
     ]),
   );

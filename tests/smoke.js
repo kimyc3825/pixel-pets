@@ -50,6 +50,10 @@ const makeWorld = (extraWindow) => {
       addEventListener(t, f) {
         this.listeners[t] = f;
       },
+      contains(node) {
+        for (let n = node; n; n = n.parentNode) if (n === this) return true;
+        return false;
+      },
       closest(sel) {
         const m = /^\[([\w-]+)\]$/.exec(sel);
         return m && m[1] in this.attrs ? this : null;
@@ -94,6 +98,7 @@ const makeWorld = (extraWindow) => {
     body: mkEl("body"),
     documentElement: mkEl("html"),
     createElement: mkEl,
+    createTextNode: (text) => ({ tag: "#text", text }),
     addEventListener: (t, f) => {
       docL[t] = (docL[t] || []).concat(f);
     },
@@ -154,6 +159,20 @@ const makeWorld = (extraWindow) => {
   w.click(all);
   w.run(2000);
   check(on() === ALL.slice().sort().join(), "웹: all 토글을 다시 누르면 모두 켠다");
+  const opener = w.mkEl("span");
+  opener.setAttribute("data-pixel-pet-menu", "");
+  w.click(opener);
+  const menu = w.doc.body.children.filter((c) => c.className === "pixel-pet-menu" && !c.removed).pop();
+  const boxes = menu ? menu.children.filter((c) => c.tag === "label").map((l) => l.children[0]) : [];
+  check(boxes.length === ALL.length && boxes.every((b) => b.checked), "웹: 메뉴를 열면 동물마다 켜짐 상태가 체크된 칸이 나온다");
+  boxes[0].checked = false;
+  boxes[0].listeners.change();
+  w.run(1500);
+  check(on().split(",").length === ALL.length - 1, "웹: 메뉴의 체크를 풀면 그 동물이 꺼진다");
+  w.click(w.mkEl("div"));
+  check(menu.removed === true, "웹: 메뉴 바깥을 누르면 메뉴가 닫힌다");
+  w.win.PixelPets.showAll();
+  w.run(1000);
   let err = null;
   try {
     w.run(MINUTES * 60000);
