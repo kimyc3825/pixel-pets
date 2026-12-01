@@ -1,6 +1,6 @@
 // 동물 스크립트들과 메인 프로세스를 잇는다.
 // - 어느 동물이든 마우스가 그 위에 있으면 창이 클릭을 받게 하고, 아무도 아니면 클릭을 통과시킨다.
-// - 트레이 메뉴 명령("cat:toggle", "all:show" 같은)을 해당 동물에 전달하고, 켜짐 상태를 트레이 체크 표시에 반영한다.
+// - 트레이 메뉴 명령("cat:toggle", "all:show", "only:dog" 같은)을 해당 동물에 전달하고, 켜짐 상태를 트레이 체크 표시에 반영한다.
 // - 저장된 상태가 없는 동물(처음 실행했거나 새로 추가된 동물)은 꺼낸다.
 (() => {
   const host = window.petsHost;
@@ -38,7 +38,14 @@
           return;
         }
         const [who, action] = String(command).split(":");
-        if (who === "all") {
+        if (who === "only") {
+          // "only:dog,cat": 적힌 동물만 켜고 나머지는 끈다.
+          const keep = String(action || "").split(",");
+          Object.keys(all).forEach((key) => {
+            if (keep.indexOf(key) >= 0) all[key].show();
+            else all[key].hide();
+          });
+        } else if (who === "all") {
           Object.keys(all).forEach((key) => {
             if (action === "show") all[key].show();
             else if (action === "hide") all[key].hide();

@@ -199,6 +199,9 @@ const makeWorld = (extraWindow) => {
   cmd("all:show");
   w.run(2000);
   check(last().every((s) => s.on), "데스크톱: 모두 켜기");
+  cmd("only:dog");
+  w.run(2000);
+  check(last().filter((s) => s.on).map((s) => s.key).join() === "dog", "데스크톱: only:dog로 강아지만 남는다");
   cmd("save");
   const saved = Object.keys(w.store);
   check(saved.length === ALL.length && saved.every((k) => k.startsWith("pixel_pets_")), "데스크톱: 기본 저장 키(pixel_pets_)로 저장한다");

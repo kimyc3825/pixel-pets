@@ -105,8 +105,15 @@ ipcMain.on("set-clickable", (_event, clickable) => {
   if (win) win.setIgnoreMouseEvents(!clickable, { forward: true });
 });
 
+// PIXEL_PETS_ONLY=dog,cat 으로 켜면 처음 한 번 그 동물들만 켜고 나머지는 끈다(저장된 켜짐 상태도 그렇게 바뀐다).
+let onlyPending = process.env.PIXEL_PETS_ONLY || "";
+
 ipcMain.on("pets-state", (_event, list) => {
   if (!Array.isArray(list)) return;
+  if (onlyPending) {
+    send(`only:${onlyPending}`);
+    onlyPending = "";
+  }
   petList = list.map((pet) => ({ key: String(pet.key), label: String(pet.label), on: !!pet.on }));
   buildMenu();
 });
